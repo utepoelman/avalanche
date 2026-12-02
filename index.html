@@ -1,528 +1,1335 @@
 <!DOCTYPE html>
-<html lang="en" class="h-full bg-slate-950 text-slate-100">
-<head>
+<html lang="en-NZ" class="h-full bg-slate-950 text-slate-100">
 <!-- © Ute Poelman. All rights reserved. Terms of use: https://nugget-maths.co.nz/#terms -->
+<head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Cascade - Mechanical Marble Board Game</title>
-    <!-- Tailwind CSS CDN -->
+    <title>AVALANCHE — Original game designed by Frank W. Sinden (1966)</title>
     <script src="https://cdn.tailwindcss.com"></script>
-    <!-- Google Fonts -->
+    <script src="https://unpkg.com/mqtt@5.3.4/dist/mqtt.min.js"></script>
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700;800;900&family=Outfit:wght@600;800;900&display=swap" rel="stylesheet">
-    
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700;800&family=Outfit:wght@700;800;900&display=swap" rel="stylesheet">
     <style>
         body {
             font-family: 'Inter', sans-serif;
             user-select: none;
             -webkit-user-select: none;
         }
-        .font-outfit {
-            font-family: 'Outfit', sans-serif;
-        }
-        ::-webkit-scrollbar {
-            width: 6px;
-        }
-        ::-webkit-scrollbar-track {
-            background: #020617;
-        }
-        ::-webkit-scrollbar-thumb {
-            background: #334155;
-            border-radius: 3px;
-        }
+        .font-outfit { font-family: 'Outfit', sans-serif; }
+        ::-webkit-scrollbar { width: 5px; height: 5px; }
+        ::-webkit-scrollbar-track { background: #020617; }
+        ::-webkit-scrollbar-thumb { background: #334155; border-radius: 3px; }
+
         .glass-panel {
-            background: rgba(15, 23, 42, 0.85);
-            backdrop-filter: blur(16px);
+            background: rgba(15, 23, 42, 0.88);
+            backdrop-filter: blur(14px);
             border: 1px solid rgba(255, 255, 255, 0.12);
         }
         .player-card-active {
             border-color: #38bdf8 !important;
-            box-shadow: 0 0 25px rgba(56, 189, 248, 0.35), inset 0 0 10px rgba(56, 189, 248, 0.15);
+            box-shadow: 0 0 22px rgba(56, 189, 248, 0.3), inset 0 0 12px rgba(56, 189, 248, 0.12);
             transform: translateY(-2px);
         }
-        .drop-btn {
-            transition: all 0.15s ease-in-out;
-        }
+        .drop-btn { transition: all 0.14s ease; }
         .drop-btn:hover:not(:disabled) {
-            background: rgba(56, 189, 248, 0.25);
+            background: rgba(56, 189, 248, 0.22);
             border-color: #38bdf8;
-            box-shadow: 0 0 12px rgba(56, 189, 248, 0.4);
+            transform: translateY(-1px);
         }
-        .drop-btn:disabled {
-            cursor: not-allowed;
-            opacity: 0.3;
-        }
-        .mini-red-marble {
-            width: 14px;
-            height: 14px;
+        .drop-btn:disabled { cursor: not-allowed; opacity: 0.3; }
+
+        .mini-marble {
+            width: 13px;
+            height: 13px;
             border-radius: 50%;
-            background: radial-gradient(circle at 35% 35%, #f87171, #dc2626 50%, #7f1d1d);
-            box-shadow: 0 2px 4px rgba(0,0,0,0.6), inset -1px -1px 2px rgba(0,0,0,0.6);
+            background: radial-gradient(circle at 35% 35%, #fca5a5, #dc2626 55%, #7f1d1d);
+            box-shadow: 0 2px 3px rgba(0,0,0,0.6), inset -1px -1px 2px rgba(0,0,0,0.6);
             display: inline-block;
         }
     </style>
 </head>
-<body class="min-h-full flex flex-col justify-between items-center p-2 sm:p-4 bg-slate-950">
+<body class="min-h-full flex flex-col justify-between items-center p-2 sm:p-4 bg-slate-950 text-slate-100">
 
+    <!-- Header -->
     <header class="w-full max-w-5xl flex flex-wrap justify-between items-center gap-3 mb-2 glass-panel p-3 sm:p-4 rounded-2xl shadow-2xl">
-        <div class="flex items-center gap-3">
+        <div class="flex items-center gap-3 cursor-pointer" onclick="app.showLanding()">
             <div class="w-10 h-10 rounded-xl bg-gradient-to-tr from-red-600 via-red-500 to-amber-400 flex items-center justify-center shadow-lg shadow-red-500/30">
-                <div class="w-4 h-4 rounded-full bg-white/90 blur-[0.5px]"></div>
+                <div class="w-4 h-4 rounded-full bg-white/90"></div>
             </div>
             <div>
-                <h1 class="font-outfit text-2xl sm:text-3xl font-extrabold tracking-tight bg-clip-text text-transparent bg-gradient-to-r from-sky-400 via-indigo-300 to-red-400">CASCADE</h1>
-                <p class="text-[11px] text-slate-400 font-medium">Flip-Flop Mechanical Marble Game</p>
+                <h1 class="font-outfit text-2xl sm:text-3xl font-black tracking-tight bg-clip-text text-transparent bg-gradient-to-r from-sky-400 via-indigo-300 to-red-400">
+                    AVALANCHE
+                </h1>
+                <p class="text-[11px] text-slate-400 font-medium">Original game designed by Frank W. Sinden (1966)</p>
             </div>
         </div>
 
         <div class="flex items-center gap-2 flex-wrap">
-            <button id="btnFullscreen" class="px-3 py-1.5 sm:px-3.5 sm:py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 text-xs sm:text-sm font-semibold transition border border-slate-700 flex items-center gap-1.5 shadow-md">
-                <span id="fullscreenIcon">⛶</span> Fullscreen
+            <!-- Connection Status Pill -->
+            <div id="statusPill" class="px-3 py-1.5 rounded-full text-xs font-semibold bg-slate-800 border border-slate-700 flex items-center gap-2">
+                <span id="statusDot" class="w-2 h-2 rounded-full bg-slate-500"></span>
+                <span id="statusText" class="text-slate-300">Local</span>
+            </div>
+
+            <button id="btnLobbyMenu" class="px-3.5 py-1.5 rounded-xl bg-sky-500/20 hover:bg-sky-500/30 text-sky-300 text-xs font-bold transition border border-sky-500/40 flex items-center gap-1.5 shadow">
+                <span>⚙️</span> Modes &amp; Online
             </button>
-            <button id="btnNewGame" class="px-3 py-1.5 sm:px-3.5 sm:py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 text-xs sm:text-sm font-semibold transition border border-slate-700 flex items-center gap-1.5 shadow-md">
-                <span>⚙️</span> Match Setup
+            <button id="btnRandomize" class="px-3 py-1.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 text-xs font-semibold transition border border-slate-700 flex items-center gap-1.5 shadow">
+                <span>🔀</span> Scramble Gates
             </button>
-            <button id="btnRandomize" class="px-3 py-1.5 sm:px-3.5 sm:py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 text-xs sm:text-sm font-semibold transition border border-slate-700 flex items-center gap-1.5 shadow-md">
-                <span>🔀</span> Reset Gates
-            </button>
-            <button id="btnHowToPlay" class="px-3 py-1.5 sm:px-3.5 sm:py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 text-xs sm:text-sm font-semibold transition border border-slate-700 flex items-center gap-1.5 shadow-md">
+            <button id="btnHowToPlay" class="px-3 py-1.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 text-xs font-semibold transition border border-slate-700 flex items-center gap-1.5 shadow">
                 <span>📖</span> Rules
             </button>
-            <button id="btnMute" class="p-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 text-sm font-semibold transition border border-slate-700 shadow-md">
+            <button id="btnMute" class="p-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 text-xs font-semibold transition border border-slate-700 shadow" title="Toggle Sound">
                 <span id="muteIcon">🔊</span>
             </button>
         </div>
     </header>
 
-    <main class="w-full max-w-5xl flex flex-col items-center gap-3">
-        
-        <!-- Player Scorecards / Visual Hand Inventories -->
-        <div id="scoreboard" class="w-full grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2 sm:gap-3">
-            <!-- Dynamic Player Cards inserted by JS -->
-        </div>
+    <!-- Main Viewport Wrapper -->
+    <main class="w-full max-w-5xl flex-1 flex flex-col items-center justify-center">
 
-        <!-- Board Viewport Container -->
-        <div class="relative w-full max-w-[650px] flex flex-col items-center">
-            
-            <!-- Column Drop Buttons (1 to 10) -->
-            <div id="dropZoneContainer" class="w-full grid grid-cols-10 gap-1 mb-2 px-1">
-                <!-- Drop buttons 1..10 inserted by JS -->
+        <!-- 1. LANDING / MODE & MULTIPLAYER HUB -->
+        <section id="viewLanding" class="hidden max-w-4xl w-full mx-auto space-y-5 my-2">
+            <div class="text-center space-y-1.5">
+                <h2 class="font-outfit text-3xl sm:text-4xl font-black text-white tracking-tight">Ready to Play?</h2>
+                <p class="text-xs sm:text-sm text-slate-400">Play solo, challenge the computer, pass &amp; play, or host an online room for friends.</p>
             </div>
 
-            <!-- End Turn (multiplayer: available after at least one drop) -->
-            <button id="btnEndTurn" class="hidden w-full mb-2 py-2 rounded-xl bg-amber-500/20 hover:bg-amber-500/30 border border-amber-400/40 text-amber-300 text-xs font-bold transition disabled:opacity-30 disabled:cursor-not-allowed">
-                ✋ End Turn
-            </button>
+            <!-- 3 Primary Entry Cards -->
+            <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
+                <!-- Local / vs CPU -->
+                <div class="glass-panel rounded-2xl p-5 border border-sky-500/30 hover:border-sky-400/70 flex flex-col justify-between space-y-4 shadow-xl transition">
+                    <div>
+                        <div class="w-11 h-11 rounded-xl bg-sky-500/20 text-sky-300 flex items-center justify-center text-xl mb-3 border border-sky-500/30">
+                            🤖
+                        </div>
+                        <h3 class="text-lg font-extrabold text-white">Local / vs Computer</h3>
+                        <p class="text-xs text-slate-400 mt-1">Play solo, take on Easy, Medium, or Hard CPU opponents, or pass &amp; play on one device.</p>
+                    </div>
+                    <button onclick="app.startConfiguredLocalMatch()" class="w-full py-3 px-4 rounded-xl font-bold text-xs bg-sky-600 hover:bg-sky-500 text-white shadow-lg shadow-sky-600/25 transition">
+                        Start Local Match →
+                    </button>
+                </div>
 
-            <!-- HTML5 Canvas Viewport -->
-            <div class="relative w-full bg-slate-950 rounded-2xl overflow-hidden border border-slate-800 shadow-2xl">
-                <canvas id="gameCanvas" width="650" height="1020" class="w-full h-auto block bg-slate-950 cursor-pointer"></canvas>
-                
-                <!-- First Player Announcement -->
-                <div id="firstPlayerOverlay" class="absolute inset-0 z-20 flex items-center justify-center bg-slate-950/70 backdrop-blur-sm hidden pointer-events-none">
-                    <div class="glass-panel rounded-3xl px-8 py-6 text-center border border-amber-400/40 shadow-2xl">
-                        <div id="firstPlayerLabel" class="text-xs uppercase tracking-widest text-amber-400 font-bold">🎲 Choosing first player…</div>
-                        <div id="firstPlayerName" class="font-outfit text-3xl sm:text-4xl font-black text-white mt-2">—</div>
+                <!-- Host Online Room -->
+                <div class="glass-panel rounded-2xl p-5 border border-indigo-500/30 hover:border-indigo-400/70 flex flex-col justify-between space-y-4 shadow-xl transition">
+                    <div>
+                        <div class="w-11 h-11 rounded-xl bg-indigo-500/20 text-indigo-300 flex items-center justify-center text-xl mb-3 border border-indigo-500/30">
+                            👑
+                        </div>
+                        <h3 class="text-lg font-extrabold text-white">Host Online Room</h3>
+                        <p class="text-xs text-slate-400 mt-1">Create a live room and share a 4-digit code or direct invite link for up to 4 players.</p>
+                    </div>
+                    <button onclick="app.setupHostLobby()" class="w-full py-3 px-4 rounded-xl font-bold text-xs bg-indigo-600 hover:bg-indigo-500 text-white shadow-lg shadow-indigo-600/25 transition">
+                        Create Online Room →
+                    </button>
+                </div>
+
+                <!-- Join Online Room -->
+                <div class="glass-panel rounded-2xl p-5 border border-purple-500/30 hover:border-purple-400/70 flex flex-col justify-between space-y-4 shadow-xl transition">
+                    <div>
+                        <div class="w-11 h-11 rounded-xl bg-purple-500/20 text-purple-300 flex items-center justify-center text-xl mb-3 border border-purple-500/30">
+                            🔗
+                        </div>
+                        <h3 class="text-lg font-extrabold text-white">Join Online Room</h3>
+                        <p class="text-xs text-slate-400 mt-1">Have a room code from a host? Enter your name and the 4-digit code to join their board.</p>
+                    </div>
+                    <button onclick="app.showJoinForm()" class="w-full py-3 px-4 rounded-xl font-bold text-xs bg-purple-600 hover:bg-purple-500 text-white shadow-lg shadow-purple-600/25 transition">
+                        Join with Code →
+                    </button>
+                </div>
+            </div>
+
+            <!-- Match Rules & Local Settings Panel -->
+            <div class="glass-panel rounded-2xl p-5 border border-slate-800 space-y-4 shadow-xl">
+                <div class="border-b border-slate-800 pb-2.5 flex flex-wrap justify-between items-center gap-2">
+                    <div>
+                        <h4 class="font-bold text-white text-sm">Match Configuration</h4>
+                        <p class="text-[11px] text-slate-400">Applies when starting a local match or hosting an online room.</p>
+                    </div>
+                    <div class="flex items-center gap-2">
+                        <label class="text-[11px] font-bold text-slate-400">Your Name:</label>
+                        <input type="text" id="inputHostName" value="You" maxlength="14" placeholder="Your Name"
+                            class="bg-slate-950 border border-slate-700 rounded-xl px-3 py-1.5 text-xs font-bold text-white focus:outline-none focus:border-sky-400 w-36">
                     </div>
                 </div>
 
-                <!-- Bottom Turn Banner -->
-                <div id="turnBanner" class="absolute bottom-4 left-1/2 -translate-x-1/2 px-5 py-2.5 rounded-full glass-panel text-xs sm:text-sm font-bold text-sky-300 border border-sky-500/30 shadow-2xl flex items-center gap-2.5 pointer-events-none transition-all duration-300">
-                    <span id="turnIndicatorDot" class="w-3 h-3 rounded-full bg-sky-400 animate-ping"></span>
-                    <span id="turnBannerText">Player 1's Turn — Select Column 1..10</span>
+                <!-- Game Ruleset -->
+                <div class="space-y-1.5">
+                    <label class="block text-[11px] font-bold text-slate-300 uppercase tracking-wider">1. Game Ruleset</label>
+                    <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2">
+                        <button type="button" data-mode="standard" class="btnModeSelect p-2.5 rounded-xl border-2 border-sky-400 bg-sky-500/15 text-left transition">
+                            <div class="text-xs font-black text-sky-300">🏆 Standard (1966)</div>
+                            <div class="text-[10px] text-slate-300 mt-0.5">2–4 Players • 6 marbles each • 1 drop/turn. First to empty hand wins!</div>
+                        </button>
+                        <button type="button" data-mode="partnership" class="btnModeSelect p-2.5 rounded-xl border-2 border-slate-700 bg-slate-900/70 text-left transition">
+                            <div class="text-xs font-black text-emerald-300">🤝 Partnership (2 vs 2)</div>
+                            <div class="text-[10px] text-slate-300 mt-0.5">4 Players • Teams (P1+P3 vs P2+P4) • First team to empty both hands wins!</div>
+                        </button>
+                        <button type="button" data-mode="points" class="btnModeSelect p-2.5 rounded-xl border-2 border-slate-700 bg-slate-900/70 text-left transition">
+                            <div class="text-xs font-black text-rose-300">🎯 Penalty Points</div>
+                            <div class="text-[10px] text-slate-300 mt-0.5">2–4 Players • Tray marbles score penalty pts. Lowest score wins!</div>
+                        </button>
+                        <button type="button" data-mode="risk" class="btnModeSelect p-2.5 rounded-xl border-2 border-slate-700 bg-slate-900/70 text-left transition">
+                            <div class="text-xs font-black text-purple-300">🎲 Press-Your-Luck</div>
+                            <div class="text-[10px] text-slate-300 mt-0.5">Drop 1 to 3 marbles per turn; stop anytime or risk an avalanche.</div>
+                        </button>
+                        <button type="button" data-mode="solitaire" class="btnModeSelect p-2.5 rounded-xl border-2 border-slate-700 bg-slate-900/70 text-left transition">
+                            <div class="text-xs font-black text-amber-300">🧩 Solitaire Challenge</div>
+                            <div class="text-[10px] text-slate-300 mt-0.5">1 Player (Local) • All 24 marbles • Load all 24 gates simultaneously!</div>
+                        </button>
+                    </div>
+                </div>
+
+                <!-- Local Opponents & CPU Difficulty (Used for Local Matches) -->
+                <div id="localSetupRow" class="grid grid-cols-1 sm:grid-cols-2 gap-4 pt-1">
+                    <div class="space-y-1.5">
+                        <label class="block text-[11px] font-bold text-slate-300 uppercase tracking-wider">2. Local Players / Opponents</label>
+                        <div class="grid grid-cols-2 gap-1.5">
+                            <button type="button" data-setup="1v1_cpu" class="btnOpponentSelect py-2 px-2 rounded-xl border-2 border-sky-400 bg-sky-500/15 text-xs font-bold">You vs CPU</button>
+                            <button type="button" data-setup="1v2_cpu" class="btnOpponentSelect py-2 px-2 rounded-xl border-2 border-slate-700 bg-slate-900 text-xs font-bold">You + 2 CPUs</button>
+                            <button type="button" data-setup="1v3_cpu" class="btnOpponentSelect py-2 px-2 rounded-xl border-2 border-slate-700 bg-slate-900 text-xs font-bold">You + 3 CPUs</button>
+                            <button type="button" data-setup="pass_play" class="btnOpponentSelect py-2 px-2 rounded-xl border-2 border-slate-700 bg-slate-900 text-xs font-bold">Pass &amp; Play</button>
+                        </div>
+                    </div>
+
+                    <div id="cpuDifficultyBox" class="space-y-1.5">
+                        <label class="block text-[11px] font-bold text-slate-300 uppercase tracking-wider">3. CPU Difficulty</label>
+                        <div class="grid grid-cols-3 gap-1.5">
+                            <button type="button" data-diff="easy" class="btnDiffSelect py-2 rounded-xl border-2 border-slate-700 bg-slate-900 text-xs font-bold text-emerald-300">Easy</button>
+                            <button type="button" data-diff="medium" class="btnDiffSelect py-2 rounded-xl border-2 border-sky-400 bg-sky-500/15 text-xs font-bold text-sky-300">Medium</button>
+                            <button type="button" data-diff="hard" class="btnDiffSelect py-2 rounded-xl border-2 border-slate-700 bg-slate-900 text-xs font-bold text-rose-300">Hard</button>
+                        </div>
+                    </div>
+
+                    <div id="passPlayCountBox" class="space-y-1.5 hidden">
+                        <label class="block text-[11px] font-bold text-slate-300 uppercase tracking-wider">3. Pass &amp; Play Count</label>
+                        <div class="grid grid-cols-3 gap-1.5">
+                            <button type="button" data-players="2" class="btnPlayerCount py-2 rounded-xl border-2 border-sky-400 bg-sky-500/15 text-xs font-bold">2 Players</button>
+                            <button type="button" data-players="3" class="btnPlayerCount py-2 rounded-xl border-2 border-slate-700 bg-slate-900 text-xs font-bold">3 Players</button>
+                            <button type="button" data-players="4" class="btnPlayerCount py-2 rounded-xl border-2 border-slate-700 bg-slate-900 text-xs font-bold">4 Players</button>
+                        </div>
+                    </div>
                 </div>
             </div>
-        </div>
+        </section>
 
-        <!-- Action Log Box -->
-        <div class="w-full max-w-[650px] glass-panel rounded-xl p-3 border border-slate-800 text-xs font-mono shadow-inner">
-            <div class="text-slate-400 font-sans font-bold uppercase tracking-wider text-[10px] mb-1 flex justify-between items-center">
-                <span>Game Action History</span>
-                <span id="simStateBadge" class="px-2 py-0.5 rounded-full text-[10px] font-semibold bg-emerald-500/20 text-emerald-400 border border-emerald-500/30">Ready</span>
+        <!-- 2. JOIN ONLINE ROOM VIEW (Streamlined for Direct Invite Links) -->
+        <section id="viewJoinForm" class="hidden max-w-md w-full mx-auto glass-panel border border-slate-800 rounded-2xl p-6 shadow-2xl space-y-5 my-4">
+            <div class="flex items-center justify-between border-b border-slate-800 pb-3">
+                <h3 class="text-xl font-bold text-white flex items-center gap-2">
+                    <span class="text-purple-400">🚪</span>
+                    <span>Join Avalanche Room</span>
+                </h3>
+                <button id="joinCloseBtn" onclick="app.showLanding()" class="text-slate-400 hover:text-white transition text-lg font-bold">✕</button>
             </div>
-            <div id="eventLog" class="h-16 overflow-y-auto space-y-1 text-slate-300 pr-1">
-                <div class="text-slate-500 italic">Game initialized. Select a column to drop a marble.</div>
+
+            <div class="space-y-4">
+                <p id="joinInviteNote" class="hidden text-xs text-purple-200 bg-purple-950/50 border border-purple-500/30 rounded-xl px-4 py-3 leading-relaxed">
+                    🔗 You've been invited to an online game. Just enter your name and join!
+                </p>
+
+                <div>
+                    <label class="block text-xs font-semibold text-slate-400 uppercase tracking-wider mb-1.5">Your Name</label>
+                    <input type="text" id="inputPlayerName" placeholder="e.g. Aroha" maxlength="14"
+                        class="w-full bg-slate-950 border border-slate-700 rounded-xl px-4 py-3 text-white focus:outline-none focus:border-purple-500 font-semibold text-sm">
+                </div>
+
+                <div id="roomCodeFieldWrap">
+                    <label class="block text-xs font-semibold text-slate-400 uppercase tracking-wider mb-1.5">4-Digit Room Code</label>
+                    <input type="text" id="inputRoomCode" placeholder="e.g. 4829" maxlength="4" pattern="[0-9]*" inputmode="numeric"
+                        class="w-full bg-slate-950 border border-slate-700 rounded-xl px-4 py-3 text-2xl tracking-widest text-center font-mono font-bold text-purple-400 focus:outline-none focus:border-purple-500">
+                </div>
             </div>
-        </div>
+
+            <div class="flex gap-3 pt-1">
+                <button id="joinCancelBtn" onclick="app.showLanding()" class="w-1/3 py-3 rounded-xl font-semibold text-xs bg-slate-800 hover:bg-slate-700 text-slate-300 transition">Cancel</button>
+                <button id="joinConnectBtn" onclick="app.connectAsPlayer()" class="w-2/3 py-3 rounded-xl font-bold text-xs bg-purple-600 hover:bg-purple-500 text-white shadow-lg shadow-purple-600/30 transition">
+                    Join Game →
+                </button>
+            </div>
+        </section>
+
+        <!-- 3. ONLINE LOBBY VIEW -->
+        <section id="viewLobby" class="hidden max-w-2xl w-full mx-auto space-y-5 my-4">
+            <div class="glass-panel border border-slate-800 rounded-2xl p-6 shadow-xl space-y-5">
+                
+                <!-- Room Code Header -->
+                <div class="flex flex-col sm:flex-row items-center justify-between gap-4 bg-slate-950/80 rounded-xl p-4 border border-indigo-500/25">
+                    <div>
+                        <span class="text-[11px] uppercase font-extrabold tracking-wider text-indigo-400 block">Room Code</span>
+                        <div class="flex items-center gap-3 mt-0.5">
+                            <span id="lobbyRoomCode" class="text-4xl font-black font-mono tracking-widest text-white">----</span>
+                            <button id="copyCodeBtn" onclick="app.copyRoomCode()" class="px-2.5 py-1.5 text-xs font-semibold rounded-lg bg-indigo-500/20 text-indigo-300 hover:bg-indigo-500/30 transition border border-indigo-500/30">
+                                Copy Code
+                            </button>
+                        </div>
+                    </div>
+
+                    <div class="text-center sm:text-right space-y-1">
+                        <span id="lobbyModeBadge" class="inline-block px-3 py-1 rounded-lg bg-sky-500/15 border border-sky-500/30 text-sky-300 text-xs font-bold">
+                            Standard (1966)
+                        </span>
+                        <p class="text-[11px] text-slate-400">Up to 4 players per room</p>
+                    </div>
+                </div>
+
+                <!-- Shareable Direct Invite Link (Host Only) -->
+                <div id="lobbyShareRow" class="hidden flex flex-col sm:flex-row sm:items-center justify-between gap-3 bg-slate-950/80 rounded-xl p-4 border border-indigo-500/25">
+                    <div class="min-w-0">
+                        <span class="text-[11px] uppercase font-extrabold tracking-wider text-indigo-400 block">Direct Invite Link</span>
+                        <span id="lobbyShareLink" class="text-xs font-mono text-slate-300 break-all block mt-1"></span>
+                        <span class="text-[11px] text-slate-500 block mt-1">Players opening this link only need to enter their name and join.</span>
+                    </div>
+                    <button id="copyLinkBtn" onclick="app.copyInviteLink()" class="shrink-0 px-3.5 py-2.5 text-xs font-bold rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white transition shadow">
+                        🔗 Copy Link
+                    </button>
+                </div>
+
+                <!-- Waiting / Connection Status Notice for Joining Players -->
+                <div id="playerWaitingNotice" class="hidden border rounded-xl p-4 text-center space-y-2"></div>
+
+                <!-- Connected Players List -->
+                <div class="space-y-2.5">
+                    <div class="flex items-center justify-between">
+                        <h4 class="font-bold text-slate-200 text-sm">
+                            Players in Lobby (<span id="connectedPlayerCount">1</span> / 4)
+                        </h4>
+                        <button onclick="app.showLanding()" class="text-xs text-slate-400 hover:text-white underline">Leave Lobby</button>
+                    </div>
+
+                    <div id="lobbyPlayersList" class="grid grid-cols-1 sm:grid-cols-2 gap-2.5"></div>
+                </div>
+
+                <!-- Host Launch Controls -->
+                <div id="hostLobbyControls" class="pt-3 border-t border-slate-800 space-y-2">
+                    <button id="btnHostStartOnline" onclick="app.startOnlineGame()" class="w-full py-3.5 px-6 rounded-xl font-extrabold text-sm bg-gradient-to-r from-emerald-500 to-teal-600 hover:from-emerald-400 hover:to-teal-500 text-white shadow-lg shadow-emerald-500/20 transition disabled:opacity-40 disabled:cursor-not-allowed">
+                        ▶ Start Online Match
+                    </button>
+                    <p id="hostMinPlayersHint" class="text-center text-[11px] text-slate-400">Waiting for at least 1 more player to join...</p>
+                </div>
+            </div>
+        </section>
+
+        <!-- 4. ACTIVE GAMEPLAY VIEW -->
+        <section id="viewGameplay" class="w-full flex flex-col items-center gap-2.5">
+            
+            <!-- Telemetry Bar -->
+            <div class="w-full max-w-[630px] flex flex-wrap justify-between items-center gap-2 px-3 py-2 rounded-xl glass-panel text-xs">
+                <div class="flex items-center gap-2">
+                    <span class="text-slate-400 font-semibold">Mode:</span>
+                    <span id="activeModeBadge" class="font-bold text-sky-300">Standard (1966)</span>
+                </div>
+                <div class="flex items-center gap-3 text-[11px]">
+                    <span class="text-slate-400">Gates Loaded: <strong id="boardLoadedCount" class="text-white">0 / 24</strong></span>
+                    <span class="text-slate-400">Bank: <strong id="bankCount" class="text-slate-200">0</strong></span>
+                </div>
+            </div>
+
+            <!-- Player Scorecards -->
+            <div id="scoreboard" class="w-full grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2"></div>
+
+            <!-- Board Viewport -->
+            <div class="relative w-full max-w-[630px] flex flex-col items-center">
+                
+                <!-- 9 Chute Drop Buttons (1 to 9) -->
+                <div id="dropZoneContainer" class="w-full grid grid-cols-9 gap-1 mb-2 px-0.5"></div>
+
+                <!-- End Turn Button (Press-Your-Luck Variant) -->
+                <button id="btnEndTurn" class="hidden w-full mb-2 py-2 rounded-xl bg-amber-500/20 hover:bg-amber-500/30 border border-amber-400/40 text-amber-300 text-xs font-bold transition disabled:opacity-30 disabled:cursor-not-allowed">
+                    ✋ End Turn
+                </button>
+
+                <!-- Canvas Container -->
+                <div class="relative w-full bg-slate-950 rounded-2xl overflow-hidden border border-slate-800 shadow-2xl">
+                    <canvas id="gameCanvas" width="630" height="900" class="w-full h-auto block bg-slate-950 cursor-pointer"></canvas>
+
+                    <!-- First Player Spinner Overlay -->
+                    <div id="firstPlayerOverlay" class="absolute inset-0 z-20 flex items-center justify-center bg-slate-950/75 backdrop-blur-sm hidden pointer-events-none">
+                        <div class="glass-panel rounded-3xl px-8 py-6 text-center border border-sky-400/40 shadow-2xl">
+                            <div id="firstPlayerLabel" class="text-xs uppercase tracking-widest text-amber-400 font-bold">🎲 Selecting Starting Player…</div>
+                            <div id="firstPlayerName" class="font-outfit text-3xl sm:text-4xl font-black text-white mt-2">—</div>
+                        </div>
+                    </div>
+
+                    <!-- Bottom Status Banner -->
+                    <div id="turnBanner" class="absolute bottom-3 left-1/2 -translate-x-1/2 px-4 py-2 rounded-full glass-panel text-xs font-bold text-sky-300 border border-sky-500/30 shadow-xl flex items-center gap-2 pointer-events-none whitespace-nowrap">
+                        <span id="turnIndicatorDot" class="w-2.5 h-2.5 rounded-full bg-sky-400 animate-ping"></span>
+                        <span id="turnBannerText">Select Chute 1–9</span>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Action Log -->
+            <div class="w-full max-w-[630px] glass-panel rounded-xl p-2.5 border border-slate-800 text-xs font-mono">
+                <div class="text-slate-400 font-sans font-bold uppercase tracking-wider text-[10px] mb-1 flex justify-between items-center">
+                    <span>Action History (Keys 1–9 to Drop)</span>
+                    <span id="simStateBadge" class="px-2 py-0.5 rounded-full text-[10px] font-semibold bg-emerald-500/20 text-emerald-400 border border-emerald-500/30">Ready</span>
+                </div>
+                <div id="eventLog" class="h-16 overflow-y-auto space-y-1 text-slate-300 pr-1"></div>
+            </div>
+        </section>
     </main>
 
-    <div id="modalNewGame" class="fixed inset-0 bg-slate-950/85 backdrop-blur-md z-50 flex items-center justify-center p-4 hidden">
-        <div class="glass-panel p-6 sm:p-8 rounded-3xl max-w-md w-full border border-slate-700 shadow-2xl space-y-5">
-            <div class="text-center space-y-1">
-                <h2 class="font-outfit text-3xl font-extrabold text-transparent bg-clip-text bg-gradient-to-r from-sky-400 to-indigo-400">Match Setup</h2>
-                <p class="text-xs text-slate-400">Choose game mode and enter player names.</p>
-            </div>
-
-            <div class="space-y-3">
-                <label class="block text-xs font-bold text-slate-300 uppercase tracking-wider">Game Mode / Players</label>
-                <div class="grid grid-cols-2 gap-2.5">
-                    <button type="button" data-players="1" class="btnPlayerSelect p-3 rounded-xl bg-slate-800 hover:bg-sky-600/30 border-2 border-slate-700 text-center transition group">
-                        <div class="text-base font-black text-slate-100 group-hover:text-sky-300">1 Player</div>
-                        <div class="text-[10px] font-semibold text-amber-400 mt-0.5">Solo (24 Marbles)</div>
-                    </button>
-                    <button type="button" data-players="2" class="btnPlayerSelect p-3 rounded-xl bg-slate-800 hover:bg-sky-600/30 border-2 border-sky-400 bg-sky-600/20 text-center transition group">
-                        <div class="text-base font-black text-slate-100 group-hover:text-sky-300">2 Players</div>
-                        <div class="text-[10px] font-semibold text-slate-400 mt-0.5">Pass &amp; Play</div>
-                    </button>
-                    <button type="button" data-players="3" class="btnPlayerSelect p-3 rounded-xl bg-slate-800 hover:bg-sky-600/30 border-2 border-slate-700 text-center transition group">
-                        <div class="text-base font-black text-slate-100 group-hover:text-sky-300">3 Players</div>
-                        <div class="text-[10px] font-semibold text-slate-400 mt-0.5">Pass &amp; Play</div>
-                    </button>
-                    <button type="button" data-players="4" class="btnPlayerSelect p-3 rounded-xl bg-slate-800 hover:bg-sky-600/30 border-2 border-slate-700 text-center transition group">
-                        <div class="text-base font-black text-slate-100 group-hover:text-sky-300">4 Players</div>
-                        <div class="text-[10px] font-semibold text-slate-400 mt-0.5">Pass &amp; Play</div>
-                    </button>
-                </div>
-            </div>
-
-            <!-- Custom Player Names Input Fields -->
-            <div id="playerNamesContainer" class="space-y-2 pt-1">
-                <!-- Injected dynamically by JS -->
-            </div>
-
-            <!-- Starting marbles per player (multiplayer only) -->
-            <div id="startMarblesWrap" class="space-y-1">
-                <label for="inputStartMarbles" class="block text-xs font-bold text-slate-300 uppercase tracking-wider">Starting Marbles Per Player</label>
-                <input type="number" id="inputStartMarbles" value="12" min="1" max="24"
-                    class="w-full px-3 py-2 rounded-xl bg-slate-900 border border-slate-700 text-xs font-semibold text-slate-200 focus:outline-none focus:border-sky-400">
-            </div>
-
-            <div class="pt-2 flex gap-3">
-                <button id="btnCancelModal" class="flex-1 py-3 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-300 text-sm font-bold transition border border-slate-700">Cancel</button>
-                <button id="btnStartGameConfirm" class="flex-1 py-3 rounded-xl bg-gradient-to-r from-sky-500 to-indigo-600 hover:from-sky-400 hover:to-indigo-500 text-white text-sm font-bold shadow-lg shadow-sky-500/25 transition">Start Game</button>
-            </div>
-        </div>
-    </div>
-
+    <!-- Rules Modal -->
     <div id="modalRules" class="fixed inset-0 bg-slate-950/85 backdrop-blur-md z-50 flex items-center justify-center p-4 hidden">
-        <div class="glass-panel p-6 sm:p-8 rounded-3xl max-w-lg w-full border border-slate-700 shadow-2xl space-y-4 max-h-[90vh] overflow-y-auto">
+        <div class="glass-panel p-6 rounded-3xl max-w-lg w-full border border-slate-700 shadow-2xl space-y-4 max-h-[90vh] overflow-y-auto">
             <div class="flex justify-between items-center border-b border-slate-800 pb-3">
-                <h2 class="font-outfit text-2xl font-extrabold text-sky-400">Rules of Cascade</h2>
-                <button id="btnCloseRules" class="text-slate-400 hover:text-white text-xl font-bold p-1">✕</button>
+                <h2 class="font-outfit text-xl font-black text-sky-400">Official Avalanche Rules</h2>
+                <button id="btnCloseRules" class="text-slate-400 hover:text-white text-lg font-bold">✕</button>
             </div>
-            
-            <div class="space-y-3 text-xs sm:text-sm text-slate-300 leading-relaxed">
-                <div class="p-3.5 bg-sky-950/40 rounded-xl border border-sky-500/30 text-sky-200">
-                    <span class="font-bold text-amber-400">🎯 Objective:</span>
-                    <ul class="list-disc list-inside mt-1 space-y-1">
-                        <li><strong>Solo Challenge:</strong> Place ALL 24 red marbles onto the board gates with 0 marbles reaching the bottom tray!</li>
-                        <li><strong>Multiplayer Match:</strong> Everyone starts with the same number of marbles (12 by default). Be the FIRST player to empty your hand!</li>
+            <div class="space-y-3 text-xs text-slate-300 leading-relaxed">
+                <div class="p-3 bg-sky-950/40 rounded-xl border border-sky-500/30">
+                    <strong class="text-amber-300">The Board:</strong> 9 vertical chutes, 6 staggered rows, and <strong>24 flip-flop gates</strong> paired with <strong>24 red marbles</strong>.
+                </div>
+                <div>
+                    <h3 class="font-bold text-white mb-1">Flip-Flop Gate Mechanics:</h3>
+                    <ul class="list-disc list-inside space-y-1 text-slate-300">
+                        <li><strong>Blocked Side (Empty Gate):</strong> The marble settles into the upper cup and stays trapped on the board.</li>
+                        <li><strong>Blocked Side (Full Gate):</strong> The marble deflects sideways through the wall cutout into the neighbouring chute, hits the lower wing, flips the gate, and releases the held marble!</li>
+                        <li><strong>Open Side:</strong> The marble drops straight through, flipping the gate to the opposite side.</li>
                     </ul>
                 </div>
-                
-                <h3 class="font-bold text-slate-100 text-sm border-b border-slate-800 pb-1">Turn Rules:</h3>
-                <ul class="list-disc list-inside space-y-1 text-slate-300 pl-1">
-                    <li>The gates start in random positions and the first player is chosen at random.</li>
-                    <li>On your turn you must drop at least 1 marble and may drop up to 3 (one at a time). You can end your turn after any drop.</li>
-                    <li>If any marble falls all the way through to the bottom tray, you must take ALL marbles that land there and your turn ends immediately.</li>
-                </ul>
-
-                <h3 class="font-bold text-slate-100 text-sm border-b border-slate-800 pb-1">Flip-Flop Gate Rules:</h3>
-                <ul class="list-disc list-inside space-y-2 text-slate-300 pl-1">
-                    <li><strong class="text-sky-300">Empty Gate:</strong>
-                        <ul class="list-circle list-inside pl-4 mt-1 text-slate-400 space-y-1">
-                            <li>Entering on BLOCKED side: Settles into the upper cup and stays caught.</li>
-                            <li>Entering on OPEN side: Passes straight through and FLIPS the gate!</li>
-                        </ul>
-                    </li>
-                    <li><strong class="text-amber-300">Occupied Gate & Spillover Gap:</strong>
-                        <ul class="list-circle list-inside pl-4 mt-1 text-slate-400 space-y-1">
-                            <li>When a marble arrives at a gate already holding a marble, it CANNOT enter the cup.</li>
-                            <li>It slides through the prominent cutout gap in the wall into the adjacent path!</li>
-                            <li>Going down the adjacent path FLIPS the gate and RELEASING the trapped marble on that side!</li>
-                        </ul>
-                    </li>
-                    <li><strong class="text-rose-400">Bottom Collection Tray:</strong> Any marble reaching the bottom rests in the tray for 1 second before returning to your hand, and your turn ends!</li>
-                </ul>
+                <div>
+                    <h3 class="font-bold text-white mb-1">Game Modes:</h3>
+                    <ul class="list-disc list-inside space-y-1 text-slate-300">
+                        <li><strong>Standard (1966):</strong> Each player starts with 6 marbles and drops 1 per turn. Any marbles reaching the bottom tray are added to your hand. First to empty their hand wins!</li>
+                        <li><strong>Partnership (2 vs 2):</strong> Opposite players team up (P1+P3 vs P2+P4). First team to empty both partners' hands wins.</li>
+                        <li><strong>Penalty Points:</strong> Players drop from a shared 24-marble bank; tray marbles give 1 penalty point each. Lowest score wins.</li>
+                        <li><strong>Press-Your-Luck:</strong> Drop 1 to 3 marbles per turn; stop anytime or risk an avalanche.</li>
+                        <li><strong>Solitaire:</strong> Load all 24 gates simultaneously with all 24 marbles.</li>
+                    </ul>
+                </div>
             </div>
-
-            <button id="btnGotIt" class="w-full py-3 rounded-xl bg-sky-500 hover:bg-sky-400 text-slate-950 font-bold text-sm transition shadow-lg shadow-sky-500/20">Got It!</button>
+            <button id="btnGotIt" class="w-full py-2.5 rounded-xl bg-sky-500 hover:bg-sky-400 text-slate-950 font-extrabold text-xs transition">Got It</button>
         </div>
     </div>
 
-    <!-- Win Modal -->
+    <!-- Victory Modal -->
     <div id="modalWin" class="fixed inset-0 bg-slate-950/90 backdrop-blur-md z-50 flex items-center justify-center p-4 hidden">
-        <div class="glass-panel p-8 rounded-3xl max-w-md w-full border border-emerald-500/30 shadow-2xl text-center space-y-6">
-            <div class="w-20 h-20 mx-auto rounded-full bg-emerald-500/20 border-2 border-emerald-400 flex items-center justify-center text-4xl animate-bounce">
+        <div class="glass-panel p-8 rounded-3xl max-w-md w-full border border-emerald-500/30 shadow-2xl text-center space-y-5">
+            <div class="w-16 h-16 mx-auto rounded-full bg-emerald-500/20 border-2 border-emerald-400 flex items-center justify-center text-3xl animate-bounce">
                 🏆
             </div>
-            <div class="space-y-2">
-                <h2 id="winTitle" class="font-outfit text-3xl font-black text-emerald-400">Player 1 Wins!</h2>
-                <p id="winDesc" class="text-xs text-slate-300">Successfully emptied their hand of all marbles!</p>
+            <div class="space-y-1.5">
+                <h2 id="winTitle" class="font-outfit text-2xl sm:text-3xl font-black text-emerald-400">Winner!</h2>
+                <p id="winDesc" class="text-xs text-slate-300">Victory achieved!</p>
             </div>
-            <button id="btnPlayAgain" class="w-full py-3.5 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-extrabold text-sm shadow-lg shadow-emerald-500/25 transition">
-                Play Again
-            </button>
+            <div class="flex gap-3">
+                <button onclick="app.showLanding()" class="flex-1 py-3 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 font-bold text-xs transition border border-slate-700">
+                    Menu
+                </button>
+                <button id="btnPlayAgain" class="flex-1 py-3 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-extrabold text-xs shadow-lg transition">
+                    Play Again
+                </button>
+            </div>
         </div>
     </div>
 
     <script>
+        function esc(str) {
+            return String(str).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+        }
+
+        /* =========================================================
+           1. AUDIO SYNTHESISER
+           ========================================================= */
         class SoundEngine {
             constructor() {
                 this.ctx = null;
                 this.muted = false;
             }
-
             init() {
                 if (!this.ctx) {
-                    const AudioContext = window.AudioContext || window.webkitAudioContext;
-                    this.ctx = new AudioContext();
+                    const AC = window.AudioContext || window.webkitAudioContext;
+                    if (AC) this.ctx = new AC();
                 }
-                if (this.ctx.state === 'suspended') {
-                    this.ctx.resume();
-                }
+                if (this.ctx && this.ctx.state === 'suspended') this.ctx.resume();
             }
-
-            playDrop() {
+            tone(type, f1, f2, dur, vol = 0.25, delay = 0) {
                 if (this.muted) return;
                 this.init();
-                const now = this.ctx.currentTime;
+                if (!this.ctx) return;
+                const now = this.ctx.currentTime + delay;
                 const osc = this.ctx.createOscillator();
                 const gain = this.ctx.createGain();
-                osc.type = 'sine';
-                osc.frequency.setValueAtTime(540, now);
-                osc.frequency.exponentialRampToValueAtTime(190, now + 0.08);
-                gain.gain.setValueAtTime(0.3, now);
-                gain.gain.exponentialRampToValueAtTime(0.01, now + 0.08);
+                osc.type = type;
+                osc.frequency.setValueAtTime(f1, now);
+                osc.frequency.exponentialRampToValueAtTime(f2, now + dur);
+                gain.gain.setValueAtTime(vol, now);
+                gain.gain.exponentialRampToValueAtTime(0.001, now + dur);
                 osc.connect(gain);
                 gain.connect(this.ctx.destination);
                 osc.start(now);
-                osc.stop(now + 0.08);
+                osc.stop(now + dur);
             }
-
+            playDrop() { this.tone('sine', 560, 200, 0.08, 0.25); }
             playGateFlip() {
-                if (this.muted) return;
-                this.init();
-                const now = this.ctx.currentTime;
-                const osc = this.ctx.createOscillator();
-                const gain = this.ctx.createGain();
-                osc.type = 'triangle';
-                osc.frequency.setValueAtTime(320, now);
-                osc.frequency.exponentialRampToValueAtTime(110, now + 0.07);
-                gain.gain.setValueAtTime(0.4, now);
-                gain.gain.exponentialRampToValueAtTime(0.01, now + 0.07);
-                osc.connect(gain);
-                gain.connect(this.ctx.destination);
-                osc.start(now);
-                osc.stop(now + 0.07);
+                this.tone('triangle', 340, 115, 0.06, 0.35);
+                this.tone('square', 880, 380, 0.025, 0.07, 0.01);
             }
-
-            playDeflection() {
-                if (this.muted) return;
-                this.init();
-                const now = this.ctx.currentTime;
-                const osc = this.ctx.createOscillator();
-                const gain = this.ctx.createGain();
-                osc.type = 'sine';
-                osc.frequency.setValueAtTime(680, now);
-                osc.frequency.exponentialRampToValueAtTime(340, now + 0.1);
-                gain.gain.setValueAtTime(0.35, now);
-                gain.gain.exponentialRampToValueAtTime(0.01, now + 0.1);
-                osc.connect(gain);
-                gain.connect(this.ctx.destination);
-                osc.start(now);
-                osc.stop(now + 0.1);
-            }
-
-            playCatch() {
-                if (this.muted) return;
-                this.init();
-                const now = this.ctx.currentTime;
-                const osc = this.ctx.createOscillator();
-                const gain = this.ctx.createGain();
-                osc.type = 'sine';
-                osc.frequency.setValueAtTime(390, now);
-                osc.frequency.exponentialRampToValueAtTime(230, now + 0.06);
-                gain.gain.setValueAtTime(0.25, now);
-                gain.gain.exponentialRampToValueAtTime(0.01, now + 0.06);
-                osc.connect(gain);
-                gain.connect(this.ctx.destination);
-                osc.start(now);
-                osc.stop(now + 0.06);
-            }
-
+            playDeflection() { this.tone('sine', 700, 350, 0.09, 0.3); }
+            playCatch() { this.tone('triangle', 410, 240, 0.055, 0.22); }
             playTrayHit() {
-                if (this.muted) return;
-                this.init();
-                const now = this.ctx.currentTime;
-                const osc = this.ctx.createOscillator();
-                const gain = this.ctx.createGain();
-                osc.type = 'sawtooth';
-                osc.frequency.setValueAtTime(220, now);
-                osc.frequency.exponentialRampToValueAtTime(90, now + 0.12);
-                gain.gain.setValueAtTime(0.3, now);
-                gain.gain.exponentialRampToValueAtTime(0.01, now + 0.12);
-                osc.connect(gain);
-                gain.connect(this.ctx.destination);
-                osc.start(now);
-                osc.stop(now + 0.12);
+                this.tone('sawtooth', 210, 85, 0.13, 0.28);
+                this.tone('sine', 140, 60, 0.15, 0.3, 0.04);
             }
-
             playVictory() {
-                if (this.muted) return;
-                this.init();
-                const now = this.ctx.currentTime;
-                const notes = [523.25, 659.25, 783.99, 1046.50];
-                notes.forEach((freq, idx) => {
-                    const osc = this.ctx.createOscillator();
-                    const gain = this.ctx.createGain();
-                    osc.type = 'triangle';
-                    osc.frequency.setValueAtTime(freq, now + idx * 0.12);
-                    gain.gain.setValueAtTime(0.3, now + idx * 0.12);
-                    gain.gain.exponentialRampToValueAtTime(0.001, now + idx * 0.12 + 0.35);
-                    osc.connect(gain);
-                    gain.connect(this.ctx.destination);
-                    osc.start(now + idx * 0.12);
-                    osc.stop(now + idx * 0.12 + 0.35);
+                [523.25, 659.25, 783.99, 1046.50].forEach((f, i) => {
+                    this.tone('triangle', f, f * 1.01, 0.32, 0.25, i * 0.11);
                 });
             }
         }
-
         const audio = new SoundEngine();
-    </script>
 
-    <script>
-        const CANVAS_WIDTH = 650;
-        const CANVAS_HEIGHT = 1020;
-        const NUM_PATHS = 10;
-        const PATH_WIDTH = CANVAS_WIDTH / NUM_PATHS; // 65px
-        const WALL_THICKNESS = 8;
-        const MARBLE_RADIUS = 21; // ~85% path width
-        const TOTAL_MARBLES = 24;
-        const MAX_DROPS_PER_TURN = 3;
+        /* =========================================================
+           2. 1966 BOARD CONSTANTS (9 CHUTES, 6 ROWS, 24 GATES)
+           ========================================================= */
+        const CANVAS_WIDTH = 630;
+        const CANVAS_HEIGHT = 900;
+        const NUM_CHUTES = 9;
+        const CHUTE_WIDTH = CANVAS_WIDTH / NUM_CHUTES; // 70px
+        const WALL_THICKNESS = 9;
+        const MARBLE_RADIUS = 22;
 
-        // 7 Rows Y positions
-        const ROW_YS = [120, 220, 320, 420, 520, 620, 720];
-        const BUCKET_Y = 920;
-
-        // 7 Staggered Gate Rows (Barrier Wall Indices 1..9)
-        // Row 1 (Odd): 1, 3, 5, 7, 9 (5 gates)
-        // Row 2 (Even): 2, 4, 6, 8 (4 gates)
-        // Row 3 (Odd): 1, 3, 5, 7, 9 (5 gates)
-        // Row 4 (Even): 2, 4, 6, 8 (4 gates)
-        // Row 5 (Odd): 1, 3, 5, 7, 9 (5 gates)
-        // Row 6 (Even): 2, 4, 6, 8 (4 gates)
-        // Row 7 (Odd): 1, 3, 5, 7, 9 (5 gates)
-        // Total = 32 flip-flop gates
+        const ROW_YS = [125, 235, 345, 455, 565, 675];
+        const BUCKET_Y = 815;
         const GATE_ROWS = [
-            [1, 3, 5, 7, 9],    // Row 1 (5 gates)
-            [2, 4, 6, 8],       // Row 2 (4 gates)
-            [1, 3, 5, 7, 9],    // Row 3 (5 gates)
-            [2, 4, 6, 8],       // Row 4 (4 gates)
-            [1, 3, 5, 7, 9],    // Row 5 (5 gates)
-            [2, 4, 6, 8],       // Row 6 (4 gates)
-            [1, 3, 5, 7, 9]     // Row 7 (5 gates)
+            [1, 3, 5, 7],
+            [2, 4, 6, 8],
+            [1, 3, 5, 7],
+            [2, 4, 6, 8],
+            [1, 3, 5, 7],
+            [2, 4, 6, 8]
         ];
+        const MAX_ANGLE = 0.49;
 
-        const MAX_ANGLE = 0.488; // ~28 degrees tilt
+        const MODE_LABELS = {
+            standard: 'Standard (1966)',
+            partnership: 'Partnership (2 vs 2)',
+            points: 'Penalty Points',
+            risk: 'Press-Your-Luck',
+            solitaire: 'Solitaire Challenge'
+        };
 
-        class CascadeGame {
+        /* =========================================================
+           3. HEADLESS SIMULATOR FOR CPU AI
+           ========================================================= */
+        function simulateChuteOutcome(gatesSnapshot, dropCol) {
+            const simGates = gatesSnapshot.map(g => ({
+                row: g.row,
+                wall: g.wall,
+                y: g.y,
+                state: g.state,
+                hasMarble: g.holdingMarble !== null
+            }));
+
+            let active = [{ path: dropCol, y: 22, vy: 4.5 }];
+            let trayCount = 0;
+            let trappedCount = 0;
+            let trappedRowSum = 0;
+            let steps = 0;
+
+            while (active.length > 0 && steps < 2500) {
+                steps++;
+                active.sort((a, b) => b.y - a.y);
+                const nextActive = [];
+
+                for (const m of active) {
+                    m.vy = Math.min(m.vy + 0.36, 7.6);
+                    m.y += m.vy;
+
+                    if (m.y >= BUCKET_Y) {
+                        trayCount++;
+                        continue;
+                    }
+
+                    let caught = false;
+                    for (const g of simGates) {
+                        const isLeft = (g.wall === m.path + 1);
+                        const isRight = (g.wall === m.path);
+                        if (!isLeft && !isRight) continue;
+
+                        const cupY = g.y - 34;
+                        const wingY = g.y + 12;
+
+                        if (isLeft) {
+                            if (g.state === -1 && Math.abs(m.y - cupY) < 12) {
+                                if (!g.hasMarble) {
+                                    g.hasMarble = true;
+                                    trappedCount++;
+                                    trappedRowSum += (6 - g.row);
+                                    caught = true;
+                                    break;
+                                } else {
+                                    m.path = m.path + 1;
+                                    m.y = g.y + 12;
+                                    m.vy = 4.5;
+                                }
+                            }
+                            if (g.state === 1 && Math.abs(m.y - wingY) < 14) {
+                                g.state = -1;
+                                if (g.hasMarble) {
+                                    g.hasMarble = false;
+                                    nextActive.push({ path: g.wall, y: cupY + 6, vy: 3.5 });
+                                }
+                            }
+                        } else if (isRight) {
+                            if (g.state === 1 && Math.abs(m.y - cupY) < 12) {
+                                if (!g.hasMarble) {
+                                    g.hasMarble = true;
+                                    trappedCount++;
+                                    trappedRowSum += (6 - g.row);
+                                    caught = true;
+                                    break;
+                                } else {
+                                    m.path = m.path - 1;
+                                    m.y = g.y + 12;
+                                    m.vy = 4.5;
+                                }
+                            }
+                            if (g.state === -1 && Math.abs(m.y - wingY) < 14) {
+                                g.state = 1;
+                                if (g.hasMarble) {
+                                    g.hasMarble = false;
+                                    nextActive.push({ path: g.wall - 1, y: cupY + 6, vy: 3.5 });
+                                }
+                            }
+                        }
+                    }
+                    if (!caught) nextActive.push(m);
+                }
+                active = nextActive;
+            }
+            return { trayCount, trappedCount, trappedRowSum };
+        }
+
+        /* =========================================================
+           4. AVALANCHE APPLICATION & MULTIPLAYER CONTROLLER
+           ========================================================= */
+        class AvalancheApp {
             constructor() {
                 this.canvas = document.getElementById('gameCanvas');
                 this.ctx = this.canvas.getContext('2d');
 
+                // Network / Session State
+                this.sessionType = 'LOCAL'; // 'LOCAL', 'ONLINE_HOST', 'ONLINE_PLAYER'
+                this.mqttClient = null;
+                this.roomCode = null;
+                this.inviteCode = null;
+                this.myPeerId = null;
+                this.isHost = true;
+                this.joinTimeout = null;
+                this.joinConfirmed = false;
+                this.removedIds = {};
+                this.lobbyRoster = {}; // peerId -> { name }
+
+                // Setup Preferences
+                this.setupState = {
+                    mode: 'standard',
+                    opponentSetup: '1v1_cpu',
+                    numPlayers: 2,
+                    cpuDifficulty: 'medium'
+                };
+
+                // Active Match State
+                this.mode = 'standard';
+                this.opponentSetup = '1v1_cpu';
+                this.cpuDifficulty = 'medium';
                 this.numPlayers = 2;
                 this.players = [];
+                this.bankMarbles = 0;
+
                 this.activePlayerIdx = 0;
+                this.firstPlayerIdx = -1;
+                this.dropsThisTurn = 0;
 
                 this.gates = [];
                 this.marbles = [];
-
-                this.isSimulating = false;
-                this.hoveredCol = -1;
                 this.marbleIdCounter = 0;
 
-                this.trayTimer = 0;
+                this.isSimulating = false;
                 this.isCollectingTray = false;
-
-                this.startMarbles = 12;
-                this.firstPlayerIdx = -1;
+                this.trayTimer = 0;
                 this.inputLocked = false;
-                this.dropsThisTurn = 0;
-                this.announceTimers = [];
-
-                this.initGates();
+                this.hoveredCol = -1;
+                this.timers = [];
             }
 
-            getPathCenterX(col) {
-                return (col + 0.5) * PATH_WIDTH;
-            }
+            init() {
+                // Detect direct invite link (?room=XXXX)
+                try {
+                    const room = (new URLSearchParams(window.location.search).get('room') || '').trim();
+                    if (/^\d{4}$/.test(room)) this.inviteCode = room;
+                } catch (e) {}
 
-            getWallX(wallIdx) {
-                return wallIdx * PATH_WIDTH;
-            }
-
-            initGates(randomize = false) {
-                this.gates = [];
-                GATE_ROWS.forEach((rowWalls, r) => {
-                    rowWalls.forEach(w => {
-                        // state -1: LEFT_TRAP (Cup blocks left path w-1, right path w open)
-                        // state  1: RIGHT_TRAP (Cup blocks right path w, left path w-1 open)
-                        const initialState = randomize ? (Math.random() > 0.5 ? 1 : -1) : -1;
-                        this.gates.push({
-                            id: `g_${r}_${w}`,
-                            row: r,
-                            wall: w, // Wall index 1..9
-                            x: this.getWallX(w),
-                            y: ROW_YS[r],
-                            state: initialState,
-                            angle: initialState === -1 ? -MAX_ANGLE : MAX_ANGLE,
-                            targetAngle: initialState === -1 ? -MAX_ANGLE : MAX_ANGLE,
-                            holdingMarble: null
+                ['inputPlayerName', 'inputRoomCode'].forEach(id => {
+                    const el = document.getElementById(id);
+                    if (el) {
+                        el.addEventListener('keydown', e => {
+                            if (e.key === 'Enter') this.connectAsPlayer();
                         });
+                    }
+                });
+
+                this.bindEvents();
+                this.refreshSetupUI();
+
+                if (this.inviteCode) {
+                    this.showJoinForm();
+                } else {
+                    // Launch directly into an active game vs Medium CPU so the board is immediately playable
+                    this.startConfiguredLocalMatch();
+                }
+
+                const loop = () => {
+                    this.updatePhysics();
+                    this.render();
+                    requestAnimationFrame(loop);
+                };
+                requestAnimationFrame(loop);
+            }
+
+            /* =========================================================
+               VIEW & STATUS NAVIGATION
+               ========================================================= */
+            hideAllViews() {
+                ['viewLanding', 'viewJoinForm', 'viewLobby', 'viewGameplay'].forEach(id => {
+                    document.getElementById(id).classList.add('hidden');
+                });
+            }
+
+            clearTimers() {
+                this.timers.forEach(t => { clearTimeout(t); clearInterval(t); });
+                this.timers = [];
+            }
+
+            cleanupNetwork() {
+                clearTimeout(this.joinTimeout);
+                this.clearTimers();
+                if (this.mqttClient) {
+                    try { this.mqttClient.end(); } catch (e) {}
+                }
+                this.mqttClient = null;
+                this.joinConfirmed = false;
+                this.inputLocked = false;
+                this.isSimulating = false;
+                this.isCollectingTray = false;
+            }
+
+            updateStatus(text, dotClass) {
+                document.getElementById('statusText').textContent = text;
+                document.getElementById('statusDot').className = `w-2 h-2 rounded-full ${dotClass}`;
+            }
+
+            showLanding() {
+                this.cleanupNetwork();
+                this.sessionType = 'LOCAL';
+                this.isHost = true;
+                document.getElementById('modalWin').classList.add('hidden');
+                document.getElementById('firstPlayerOverlay').classList.add('hidden');
+                this.hideAllViews();
+                this.updateStatus('Local', 'bg-slate-500');
+
+                if (this.inviteCode) {
+                    this.showJoinForm();
+                    return;
+                }
+                this.refreshSetupUI();
+                document.getElementById('viewLanding').classList.remove('hidden');
+            }
+
+            showJoinForm() {
+                this.hideAllViews();
+                document.getElementById('viewJoinForm').classList.remove('hidden');
+
+                const inv = !!this.inviteCode;
+                const codeInput = document.getElementById('inputRoomCode');
+                if (inv) codeInput.value = this.inviteCode;
+                codeInput.readOnly = inv;
+                codeInput.classList.toggle('opacity-75', inv);
+                codeInput.classList.toggle('cursor-not-allowed', inv);
+
+                document.getElementById('joinInviteNote').classList.toggle('hidden', !inv);
+                document.getElementById('joinCloseBtn').classList.toggle('hidden', inv);
+                document.getElementById('joinCancelBtn').classList.toggle('hidden', inv);
+                document.getElementById('joinConnectBtn').className = (inv ? 'w-full' : 'w-2/3') +
+                    ' py-3 rounded-xl font-bold text-xs bg-purple-600 hover:bg-purple-500 text-white shadow-lg shadow-purple-600/30 transition';
+
+                if (inv) {
+                    document.getElementById('inputPlayerName').focus();
+                }
+            }
+
+            /* =========================================================
+               ONLINE MULTIPLAYER (HOST & DIRECT LINK JOIN VIA MQTT)
+               ========================================================= */
+            generateRoomCode() {
+                return Math.floor(1000 + Math.random() * 9000).toString();
+            }
+
+            getInviteLink() {
+                return `${window.location.href.split(/[?#]/)[0]}?room=${this.roomCode}`;
+            }
+
+            copyRoomCode() {
+                if (!this.roomCode) return;
+                this.copyText(this.roomCode, 'copyCodeBtn');
+            }
+
+            copyInviteLink() {
+                if (!this.roomCode) return;
+                this.copyText(this.getInviteLink(), 'copyLinkBtn');
+            }
+
+            copyText(text, btnId) {
+                const btn = document.getElementById(btnId);
+                const original = btn.innerHTML;
+                const done = () => {
+                    btn.innerHTML = '✓ Copied!';
+                    setTimeout(() => { btn.innerHTML = original; }, 1500);
+                };
+                const fallback = () => {
+                    const tmp = document.createElement('input');
+                    tmp.value = text;
+                    document.body.appendChild(tmp);
+                    tmp.select();
+                    try { document.execCommand('copy'); done(); } catch (e) { alert(text); }
+                    document.body.removeChild(tmp);
+                };
+                if (navigator.clipboard && window.isSecureContext) {
+                    navigator.clipboard.writeText(text).then(done, fallback);
+                } else {
+                    fallback();
+                }
+            }
+
+            setupHostLobby() {
+                if (this.setupState.mode === 'solitaire') {
+                    this.setupState.mode = 'standard';
+                }
+                const hostName = document.getElementById('inputHostName').value.trim() || 'Host';
+                this.cleanupNetwork();
+
+                this.sessionType = 'ONLINE_HOST';
+                this.isHost = true;
+                this.removedIds = {};
+                this.roomCode = this.generateRoomCode();
+                this.myPeerId = `host-${Math.random().toString(36).slice(2, 8)}`;
+
+                this.lobbyRoster = {};
+                this.lobbyRoster[this.myPeerId] = { name: hostName };
+
+                document.getElementById('lobbyRoomCode').textContent = this.roomCode;
+                document.getElementById('lobbyShareLink').textContent = this.getInviteLink();
+                document.getElementById('lobbyShareRow').classList.remove('hidden');
+                document.getElementById('lobbyModeBadge').textContent = MODE_LABELS[this.setupState.mode];
+                document.getElementById('playerWaitingNotice').classList.add('hidden');
+                document.getElementById('hostLobbyControls').classList.remove('hidden');
+
+                this.updateLobbyUI();
+                this.hideAllViews();
+                document.getElementById('viewLobby').classList.remove('hidden');
+
+                this.initMqttSession();
+            }
+
+            connectAsPlayer() {
+                const nameInput = document.getElementById('inputPlayerName').value.trim();
+                const codeInput = document.getElementById('inputRoomCode').value.trim();
+
+                if (!nameInput) {
+                    alert('Please enter your name.');
+                    return;
+                }
+                if (!/^\d{4}$/.test(codeInput)) {
+                    alert('Please enter a valid 4-digit room code.');
+                    return;
+                }
+
+                this.cleanupNetwork();
+                this.sessionType = 'ONLINE_PLAYER';
+                this.isHost = false;
+                this.roomCode = codeInput;
+                this.myPeerId = `player-${Math.random().toString(36).slice(2, 8)}`;
+
+                this.lobbyRoster = {};
+                this.lobbyRoster[this.myPeerId] = { name: nameInput };
+
+                document.getElementById('lobbyRoomCode').textContent = this.roomCode;
+                document.getElementById('lobbyShareRow').classList.add('hidden');
+                document.getElementById('hostLobbyControls').classList.add('hidden');
+
+                this.updateLobbyUI();
+                this.hideAllViews();
+                document.getElementById('viewLobby').classList.remove('hidden');
+
+                this.setJoinNotice('connecting', `Connecting to room ${this.roomCode}…`, 'Contacting game server…');
+                this.updateStatus('Connecting…', 'bg-amber-500 animate-pulse');
+
+                this.joinTimeout = setTimeout(() => {
+                    if (!this.joinConfirmed && this.sessionType === 'ONLINE_PLAYER') {
+                        this.setJoinNotice('error', 'Could not connect to host', `Room ${this.roomCode} was not found or the host has left.`);
+                        this.updateStatus('Connection failed', 'bg-rose-500');
+                    }
+                }, 15000);
+
+                this.initMqttSession(() => {
+                    this.broadcastToAll({
+                        type: 'PLAYER_JOIN_REQ',
+                        playerName: nameInput
                     });
                 });
             }
 
-            startMatch(numPlayers, customNames = [], startMarbles = this.startMarbles) {
-                this.numPlayers = numPlayers;
-                this.startMarbles = startMarbles;
+            setJoinNotice(kind, title, sub) {
+                const box = document.getElementById('playerWaitingNotice');
+                const styles = {
+                    connecting: ['bg-amber-950/40 border-amber-500/30', 'text-amber-300'],
+                    connected: ['bg-purple-950/40 border-purple-500/30', 'text-purple-300'],
+                    error: ['bg-rose-950/40 border-rose-500/30', 'text-rose-300']
+                };
+                const st = styles[kind];
+                box.className = `${st[0]} border rounded-xl p-4 text-center space-y-2`;
+                box.innerHTML = `
+                    <div class="${st[1]} font-bold text-sm">${esc(title)}</div>
+                    <p class="text-xs text-slate-400">${esc(sub)}</p>
+                    ${kind === 'error' ? `
+                        <div class="flex justify-center gap-2 pt-2">
+                            <button onclick="app.connectAsPlayer()" class="px-4 py-2 rounded-lg bg-purple-600 hover:bg-purple-500 text-white text-xs font-bold">Try Again</button>
+                            <button onclick="app.showLanding()" class="px-4 py-2 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-300 text-xs font-bold">Back</button>
+                        </div>` : ''}
+                `;
+            }
 
-                // Cancel any announcement still running from a previous match
-                this.announceTimers.forEach(t => { clearTimeout(t); clearInterval(t); });
-                this.announceTimers = [];
-                document.getElementById('firstPlayerOverlay').classList.add('hidden');
-                this.inputLocked = false;
+            markJoined() {
+                if (this.joinConfirmed) return;
+                this.joinConfirmed = true;
+                clearTimeout(this.joinTimeout);
+                this.setJoinNotice('connected', 'Connected to Host!', 'Waiting for the host to start the match…');
+                this.updateStatus(`Room ${this.roomCode}`, 'bg-emerald-500');
+            }
 
-                if (numPlayers === 1) {
-                    // Solo Mode: 1 Player gets ALL 24 marbles
-                    this.players = [{
-                        id: 0,
-                        name: customNames[0] || "Solo Player",
-                        marbles: 24,
-                        isSolo: true
-                    }];
-                } else {
-                    this.players = Array.from({ length: numPlayers }, (_, i) => ({
-                        id: i,
-                        name: customNames[i] || `Player ${i + 1}`,
-                        marbles: startMarbles,
-                        isSolo: false
-                    }));
+            initMqttSession(onReady) {
+                if (this.mqttClient) {
+                    try { this.mqttClient.end(); } catch (e) {}
                 }
 
-                // First player is chosen at random in multiplayer
-                this.activePlayerIdx = numPlayers === 1 ? 0 : Math.floor(Math.random() * numPlayers);
-                this.firstPlayerIdx = numPlayers === 1 ? -1 : this.activePlayerIdx;
+                this.mqttClient = mqtt.connect('wss://broker.emqx.io:8084/mqtt', {
+                    clientId: 'avalanche_' + this.myPeerId + '_' + Math.random().toString(36).slice(2, 6),
+                    clean: true,
+                    connectTimeout: 6000,
+                    keepalive: 30
+                });
+
+                this.mqttClient.on('connect', () => {
+                    const topic = `avalanche-nz-v1/${this.roomCode}`;
+                    this.mqttClient.subscribe(topic, { qos: 0 }, (err) => {
+                        if (!err) {
+                            if (this.isHost) {
+                                this.updateStatus(`Hosting ${this.roomCode}`, 'bg-emerald-500');
+                            }
+                            if (onReady) onReady();
+                        }
+                    });
+                });
+
+                this.mqttClient.on('message', (topic, payload) => {
+                    try {
+                        const data = JSON.parse(payload.toString());
+                        if (data.senderId === this.myPeerId) return;
+                        this.handleIncomingMessage(data);
+                    } catch (e) {
+                        console.error('MQTT Parse Error', e);
+                    }
+                });
+
+                this.mqttClient.on('error', () => {
+                    this.updateStatus('Network error', 'bg-rose-500');
+                });
+            }
+
+            broadcastToAll(data) {
+                data.roomCode = this.roomCode;
+                data.senderId = this.myPeerId;
+                if (this.mqttClient && this.mqttClient.connected) {
+                    this.mqttClient.publish(`avalanche-nz-v1/${this.roomCode}`, JSON.stringify(data), { qos: 0 });
+                }
+            }
+
+            handleIncomingMessage(msg) {
+                if (!msg || typeof msg !== 'object') return;
+                if (msg.roomCode && msg.roomCode !== this.roomCode) return;
+
+                switch (msg.type) {
+                    case 'PLAYER_JOIN_REQ':
+                        if (this.isHost && this.sessionType === 'ONLINE_HOST') {
+                            if (this.removedIds[msg.senderId]) {
+                                this.broadcastToAll({ type: 'PLAYER_REMOVED', playerId: msg.senderId });
+                                return;
+                            }
+                            if (Object.keys(this.lobbyRoster).length >= 4 && !this.lobbyRoster[msg.senderId]) {
+                                this.broadcastToAll({ type: 'ROOM_FULL', playerId: msg.senderId });
+                                return;
+                            }
+                            this.lobbyRoster[msg.senderId] = {
+                                name: String(msg.playerName || 'Player').slice(0, 14)
+                            };
+                            this.updateLobbyUI();
+                            this.broadcastLobbyState();
+                        }
+                        break;
+
+                    case 'LOBBY_STATE_SYNC':
+                        if (!this.isHost && this.sessionType === 'ONLINE_PLAYER') {
+                            this.markJoined();
+                            this.lobbyRoster = msg.lobbyRoster || {};
+                            if (MODE_LABELS[msg.gameMode]) {
+                                this.setupState.mode = msg.gameMode;
+                                document.getElementById('lobbyModeBadge').textContent = MODE_LABELS[msg.gameMode];
+                            }
+                            this.updateLobbyUI();
+                        }
+                        break;
+
+                    case 'ROOM_FULL':
+                        if (!this.isHost && msg.playerId === this.myPeerId) {
+                            clearTimeout(this.joinTimeout);
+                            this.setJoinNotice('error', 'Room is Full', 'This room already has the maximum of 4 players.');
+                        }
+                        break;
+
+                    case 'PLAYER_REMOVED':
+                        if (!this.isHost && msg.playerId) {
+                            if (msg.playerId === this.myPeerId) {
+                                this.showLanding();
+                                alert('You were removed from the room by the host.');
+                            } else if (this.lobbyRoster[msg.playerId]) {
+                                delete this.lobbyRoster[msg.playerId];
+                                this.updateLobbyUI();
+                            }
+                        }
+                        break;
+
+                    case 'GAME_STARTED':
+                        if (!this.isHost && this.sessionType === 'ONLINE_PLAYER') {
+                            this.applyOnlineMatchStart(msg);
+                        }
+                        break;
+
+                    case 'ONLINE_DROP_REQ':
+                        if (this.isHost && this.sessionType === 'ONLINE_HOST') {
+                            const activeP = this.players[this.activePlayerIdx];
+                            if (activeP && activeP.peerId === msg.senderId && !this.isSimulating && !this.inputLocked) {
+                                this.broadcastToAll({ type: 'ONLINE_DROP_EXEC', col: msg.col });
+                                this.executeMarbleDrop(msg.col);
+                            }
+                        }
+                        break;
+
+                    case 'ONLINE_DROP_EXEC':
+                        if (!this.isHost && this.sessionType === 'ONLINE_PLAYER') {
+                            this.executeMarbleDrop(msg.col);
+                        }
+                        break;
+
+                    case 'ONLINE_END_TURN_REQ':
+                        if (this.isHost && this.sessionType === 'ONLINE_HOST') {
+                            const activeP = this.players[this.activePlayerIdx];
+                            if (activeP && activeP.peerId === msg.senderId && !this.isSimulating && !this.inputLocked) {
+                                this.broadcastToAll({ type: 'ONLINE_END_TURN_EXEC' });
+                                this.executeEndTurn();
+                            }
+                        }
+                        break;
+
+                    case 'ONLINE_END_TURN_EXEC':
+                        if (!this.isHost && this.sessionType === 'ONLINE_PLAYER') {
+                            this.executeEndTurn();
+                        }
+                        break;
+
+                    case 'ONLINE_SCRAMBLE_EXEC':
+                        if (!this.isHost && this.sessionType === 'ONLINE_PLAYER' && Array.isArray(msg.gateStates)) {
+                            this.applyGateStates(msg.gateStates);
+                            this.logEvent('🔀 Host scrambled the gates!');
+                            this.updateUI();
+                        }
+                        break;
+                }
+            }
+
+            broadcastLobbyState() {
+                if (!this.isHost) return;
+                this.broadcastToAll({
+                    type: 'LOBBY_STATE_SYNC',
+                    gameMode: this.setupState.mode,
+                    lobbyRoster: this.lobbyRoster
+                });
+            }
+
+            removeLobbyPlayer(peerId) {
+                if (!this.isHost || peerId === this.myPeerId) return;
+                const p = this.lobbyRoster[peerId];
+                if (!p) return;
+                if (!confirm(`Remove "${p.name}" from the lobby?`)) return;
+                this.removedIds[peerId] = true;
+                delete this.lobbyRoster[peerId];
+                this.broadcastToAll({ type: 'PLAYER_REMOVED', playerId: peerId });
+                this.updateLobbyUI();
+                this.broadcastLobbyState();
+            }
+
+            updateLobbyUI() {
+                const list = document.getElementById('lobbyPlayersList');
+                list.innerHTML = '';
+                const ids = Object.keys(this.lobbyRoster);
+                document.getElementById('connectedPlayerCount').textContent = ids.length;
+
+                ids.forEach(id => {
+                    const p = this.lobbyRoster[id];
+                    const isSelf = (id === this.myPeerId);
+                    const canRemove = this.isHost && !isSelf;
+                    const div = document.createElement('div');
+                    div.className = 'bg-slate-950 border border-slate-800 rounded-xl p-3 flex items-center justify-between gap-2';
+                    div.innerHTML = `
+                        <div class="flex items-center gap-2.5 min-w-0">
+                            <div class="w-8 h-8 rounded-full bg-gradient-to-tr from-sky-500 to-indigo-500 flex items-center justify-center font-bold text-xs text-white shrink-0">
+                                ${esc(p.name.charAt(0).toUpperCase())}
+                            </div>
+                            <div class="truncate">
+                                <div class="text-xs font-bold text-white truncate">${esc(p.name)}${isSelf ? ' (You)' : ''}</div>
+                                <div class="text-[10px] text-emerald-400">Ready</div>
+                            </div>
+                        </div>
+                        ${canRemove ? `<button type="button" data-rm="${esc(id)}" class="px-2 py-1 rounded-lg bg-rose-500/15 hover:bg-rose-500/30 text-rose-300 text-[10px] font-bold border border-rose-500/30">Remove</button>` : ''}
+                    `;
+                    if (canRemove) {
+                        div.querySelector('[data-rm]').onclick = () => this.removeLobbyPlayer(id);
+                    }
+                    list.appendChild(div);
+                });
+
+                if (this.isHost) {
+                    const isPartnership = (this.setupState.mode === 'partnership');
+                    const minNeeded = isPartnership ? 4 : 2;
+                    const startBtn = document.getElementById('btnHostStartOnline');
+                    const hint = document.getElementById('hostMinPlayersHint');
+                    startBtn.disabled = ids.length < minNeeded;
+                    hint.textContent = ids.length < minNeeded
+                        ? (isPartnership ? 'Partnership mode requires 4 players in the lobby.' : 'Waiting for at least 1 more player to join…')
+                        : `Ready to launch with ${ids.length} players!`;
+                }
+            }
+
+            startOnlineGame() {
+                if (!this.isHost || this.sessionType !== 'ONLINE_HOST') return;
+                const ids = Object.keys(this.lobbyRoster);
+                const mode = this.setupState.mode;
+                if (ids.length < 2) return;
+                if (mode === 'partnership' && ids.length !== 4) {
+                    alert('Partnership (2 vs 2) requires 4 players.');
+                    return;
+                }
+
+                // Build deterministic initial gate states & pre-seeded marbles so every client renders identically
+                this.initGates(true);
+                const gateStates = this.gates.map(g => g.state);
+                const firstPlayerIdx = Math.floor(Math.random() * ids.length);
+
+                const perPlayer = (mode === 'points') ? 0 : 6;
+                const totalAllocated = perPlayer * ids.length;
+                let spareBank = 24 - totalAllocated;
+                const seededGates = [];
+                if (spareBank > 0) {
+                    const seedCount = Math.min(spareBank, 6);
+                    const indices = Array.from({ length: 24 }, (_, i) => i).sort(() => Math.random() - 0.5).slice(0, seedCount);
+                    seededGates.push(...indices);
+                }
+
+                const payload = {
+                    type: 'GAME_STARTED',
+                    mode,
+                    rosterIds: ids,
+                    rosterNames: ids.map(id => this.lobbyRoster[id].name),
+                    gateStates,
+                    seededGates,
+                    firstPlayerIdx
+                };
+
+                this.broadcastToAll(payload);
+                this.applyOnlineMatchStart(payload);
+            }
+
+            applyOnlineMatchStart(payload) {
+                this.clearTimers();
+                document.getElementById('firstPlayerOverlay').classList.add('hidden');
+                document.getElementById('modalWin').classList.add('hidden');
+
+                this.mode = payload.mode;
+                this.numPlayers = payload.rosterIds.length;
+                this.marbles = [];
+                this.isSimulating = false;
+                this.isCollectingTray = false;
+                this.dropsThisTurn = 0;
+
+                this.players = payload.rosterIds.map((pid, idx) => ({
+                    id: idx,
+                    peerId: pid,
+                    name: payload.rosterNames[idx],
+                    isCPU: false,
+                    marbles: this.mode === 'points' ? 0 : 6,
+                    penaltyPoints: 0,
+                    team: this.mode === 'partnership' ? (idx % 2 === 0 ? 'Team A' : 'Team B') : null
+                }));
+
+                this.bankMarbles = this.mode === 'points' ? 24 : (24 - 6 * this.numPlayers);
+
+                this.applyGateStates(payload.gateStates);
+
+                if (Array.isArray(payload.seededGates)) {
+                    payload.seededGates.forEach(gIdx => {
+                        const g = this.gates[gIdx];
+                        if (!g) return;
+                        const m = {
+                            id: ++this.marbleIdCounter,
+                            x: g.state === -1 ? g.x - 19 : g.x + 19,
+                            y: g.y - 34,
+                            vy: 0,
+                            path: g.state === -1 ? g.wall - 1 : g.wall,
+                            state: 'TRAPPED'
+                        };
+                        g.holdingMarble = m;
+                        this.marbles.push(m);
+                        this.bankMarbles--;
+                    });
+                }
+
+                this.activePlayerIdx = payload.firstPlayerIdx;
+                this.firstPlayerIdx = payload.firstPlayerIdx;
+
+                this.hideAllViews();
+                document.getElementById('viewGameplay').classList.remove('hidden');
+                document.getElementById('activeModeBadge').textContent = `${MODE_LABELS[this.mode]} • Online Room ${this.roomCode}`;
+                document.getElementById('eventLog').innerHTML = '';
+                this.logEvent(`Online match started in Room ${this.roomCode}!`);
+                this.updateUI();
+                this.announceFirstPlayer();
+            }
+
+            applyGateStates(states) {
+                this.initGates(false);
+                this.marbles = this.marbles.filter(m => m.state !== 'TRAPPED');
+                states.forEach((st, idx) => {
+                    const g = this.gates[idx];
+                    if (!g) return;
+                    g.state = st;
+                    g.angle = st === -1 ? -MAX_ANGLE : MAX_ANGLE;
+                    g.targetAngle = g.angle;
+                    g.holdingMarble = null;
+                });
+            }
+
+            /* =========================================================
+               LOCAL MATCH INITIALISATION
+               ========================================================= */
+            startConfiguredLocalMatch() {
+                this.cleanupNetwork();
+                this.sessionType = 'LOCAL';
+                this.isHost = true;
+                this.myPeerId = 'LOCAL_HUMAN';
+                this.updateStatus('Local', 'bg-slate-500');
+
+                const humanName = document.getElementById('inputHostName').value.trim() || 'You';
+                this.mode = this.setupState.mode;
+                this.opponentSetup = this.setupState.opponentSetup;
+                this.cpuDifficulty = this.setupState.cpuDifficulty;
 
                 this.marbles = [];
                 this.isSimulating = false;
                 this.isCollectingTray = false;
-                this.trayTimer = 0;
-
                 this.dropsThisTurn = 0;
+                this.bankMarbles = 0;
 
-                // Gates start in random positions (also clears any held marbles)
+                if (this.mode === 'solitaire') {
+                    this.numPlayers = 1;
+                    this.players = [{
+                        id: 0,
+                        peerId: 'LOCAL_HUMAN',
+                        name: humanName,
+                        isCPU: false,
+                        marbles: 24,
+                        penaltyPoints: 0,
+                        team: null
+                    }];
+                } else {
+                    const count = this.mode === 'partnership'
+                        ? 4
+                        : (this.opponentSetup === '1v1_cpu' ? 2 : this.opponentSetup === '1v2_cpu' ? 3 : this.opponentSetup === '1v3_cpu' ? 4 : this.setupState.numPlayers);
+                    this.numPlayers = count;
+                    const isPassPlay = (this.opponentSetup === 'pass_play');
+
+                    this.players = Array.from({ length: count }, (_, i) => {
+                        const isCPU = !isPassPlay && i > 0;
+                        let name = isPassPlay ? `Player ${i + 1}` : humanName;
+                        if (isCPU) {
+                            name = (this.mode === 'partnership' && i === 2)
+                                ? `CPU Partner (${this.cpuDifficulty.toUpperCase()})`
+                                : `CPU ${count > 2 ? i : ''} (${this.cpuDifficulty.toUpperCase()})`.replace('  ', ' ');
+                        }
+                        return {
+                            id: i,
+                            peerId: isCPU ? `CPU_${i}` : 'LOCAL_HUMAN',
+                            name,
+                            isCPU,
+                            marbles: this.mode === 'points' ? 0 : 6,
+                            penaltyPoints: 0,
+                            team: this.mode === 'partnership' ? (i % 2 === 0 ? 'Team A' : 'Team B') : null
+                        };
+                    });
+
+                    this.bankMarbles = this.mode === 'points' ? 24 : (24 - 6 * count);
+                }
+
                 this.initGates(true);
 
+                if (this.mode !== 'solitaire' && this.bankMarbles > 0) {
+                    const seedCount = Math.min(this.bankMarbles, 6);
+                    const shuffled = [...this.gates].sort(() => Math.random() - 0.5);
+                    for (let i = 0; i < seedCount; i++) {
+                        const g = shuffled[i];
+                        const m = {
+                            id: ++this.marbleIdCounter,
+                            x: g.state === -1 ? g.x - 19 : g.x + 19,
+                            y: g.y - 34,
+                            vy: 0,
+                            path: g.state === -1 ? g.wall - 1 : g.wall,
+                            state: 'TRAPPED'
+                        };
+                        g.holdingMarble = m;
+                        this.marbles.push(m);
+                        this.bankMarbles--;
+                    }
+                }
+
+                this.activePlayerIdx = this.numPlayers === 1 ? 0 : Math.floor(Math.random() * this.numPlayers);
+                this.firstPlayerIdx = this.numPlayers === 1 ? -1 : this.activePlayerIdx;
+
+                const oppLabel = this.mode === 'solitaire'
+                    ? 'Solo'
+                    : (this.opponentSetup === 'pass_play' ? 'Pass & Play' : `vs CPU (${this.cpuDifficulty.toUpperCase()})`);
+                document.getElementById('activeModeBadge').textContent = `${MODE_LABELS[this.mode]} • ${oppLabel}`;
+
+                this.hideAllViews();
+                document.getElementById('viewGameplay').classList.remove('hidden');
+                document.getElementById('eventLog').innerHTML = '';
+                this.logEvent(`Match initialised: ${MODE_LABELS[this.mode]} (${oppLabel}).`);
                 this.updateUI();
-                if (numPlayers === 1) {
-                    this.logEvent(`🎮 Solo Challenge started! Place all 24 red marbles onto board gates.`);
-                } else {
-                    this.logEvent(`Match started with ${numPlayers} players (${startMarbles} marbles each).`);
-                    this.logEvent(`🔀 Gates set to random positions.`);
-                    this.logEvent(`🎲 ${this.players[this.firstPlayerIdx].name} was randomly chosen to go first!`);
+
+                if (this.numPlayers > 1) {
+                    this.logEvent(`🎲 ${this.players[this.firstPlayerIdx].name} goes first!`);
                     this.announceFirstPlayer();
                 }
             }
@@ -534,93 +1341,228 @@
                 const chosen = this.players[this.firstPlayerIdx];
 
                 this.inputLocked = true;
-                labelEl.innerText = "🎲 Choosing first player…";
-                labelEl.className = "text-xs uppercase tracking-widest text-amber-400 font-bold";
-                nameEl.className = "font-outfit text-3xl sm:text-4xl font-black text-white mt-2";
+                labelEl.textContent = '🎲 Selecting Starting Player…';
+                nameEl.textContent = '—';
                 overlay.classList.remove('hidden');
                 this.updateUI();
 
-                // Quick "shuffle" through the names, then land on the chosen player
-                let i = 0;
+                let idx = 0;
                 const spin = setInterval(() => {
-                    nameEl.innerText = this.players[i % this.numPlayers].name;
-                    i++;
-                }, 90);
-                this.announceTimers.push(spin);
+                    nameEl.textContent = this.players[idx % this.numPlayers].name;
+                    idx++;
+                }, 85);
+                this.timers.push(spin);
 
                 const reveal = setTimeout(() => {
                     clearInterval(spin);
-                    nameEl.innerText = chosen.name;
-                    nameEl.className = "font-outfit text-3xl sm:text-4xl font-black text-sky-300 mt-2";
-                    labelEl.innerText = "🎲 Goes first!";
-                    labelEl.className = "text-xs uppercase tracking-widest text-emerald-400 font-bold";
-                }, 1300);
-                this.announceTimers.push(reveal);
+                    nameEl.textContent = chosen.name;
+                    labelEl.textContent = '🎲 Goes First!';
+                }, 1050);
+                this.timers.push(reveal);
 
                 const done = setTimeout(() => {
                     overlay.classList.add('hidden');
                     this.inputLocked = false;
                     this.updateUI();
-                }, 2600);
-                this.announceTimers.push(done);
+                    this.checkCPUTurn();
+                }, 2000);
+                this.timers.push(done);
             }
 
-            dropMarble(col) {
+            /* =========================================================
+               BOARD GEOMETRY & PHYSICS
+               ========================================================= */
+            getChuteCenterX(col) { return (col + 0.5) * CHUTE_WIDTH; }
+            getWallX(wallIdx) { return wallIdx * CHUTE_WIDTH; }
+
+            initGates(randomize = true) {
+                this.gates = [];
+                GATE_ROWS.forEach((walls, r) => {
+                    walls.forEach(w => {
+                        const state = randomize ? (Math.random() > 0.5 ? 1 : -1) : -1;
+                        this.gates.push({
+                            id: `g_${r}_${w}`,
+                            row: r,
+                            wall: w,
+                            x: this.getWallX(w),
+                            y: ROW_YS[r],
+                            state,
+                            angle: state === -1 ? -MAX_ANGLE : MAX_ANGLE,
+                            targetAngle: state === -1 ? -MAX_ANGLE : MAX_ANGLE,
+                            holdingMarble: null
+                        });
+                    });
+                });
+            }
+
+            canLocalUserControlActivePlayer() {
+                const p = this.players[this.activePlayerIdx];
+                if (!p || p.isCPU) return false;
+                if (this.sessionType === 'LOCAL') return true;
+                return p.peerId === this.myPeerId;
+            }
+
+            requestDropMarble(col) {
                 if (this.inputLocked || this.isSimulating || this.isCollectingTray) return;
+                if (!this.canLocalUserControlActivePlayer()) return;
 
+                if (this.sessionType === 'ONLINE_PLAYER') {
+                    this.broadcastToAll({ type: 'ONLINE_DROP_REQ', col });
+                    return;
+                }
+                if (this.sessionType === 'ONLINE_HOST') {
+                    this.broadcastToAll({ type: 'ONLINE_DROP_EXEC', col });
+                }
+                this.executeMarbleDrop(col);
+            }
+
+            executeMarbleDrop(col) {
                 const player = this.players[this.activePlayerIdx];
-                if (player.marbles <= 0) return;
-                if (!player.isSolo && this.dropsThisTurn >= MAX_DROPS_PER_TURN) return;
+                if (!player) return;
 
-                player.marbles--;
+                if (this.mode === 'points') {
+                    if (this.bankMarbles <= 0) return;
+                    this.bankMarbles--;
+                } else {
+                    if (player.marbles <= 0) return;
+                    if (this.mode === 'risk' && this.dropsThisTurn >= 3) return;
+                    if (this.mode !== 'risk' && this.mode !== 'solitaire' && this.dropsThisTurn >= 1) return;
+                    player.marbles--;
+                }
+
                 this.dropsThisTurn++;
                 this.isSimulating = true;
-
+                this.hoveredCol = -1;
                 audio.playDrop();
 
-                const marble = {
+                this.marbles.push({
                     id: ++this.marbleIdCounter,
-                    x: this.getPathCenterX(col),
-                    y: 20,
+                    x: this.getChuteCenterX(col),
+                    y: 22,
                     vy: 4.5,
                     path: col,
-                    state: 'FALLING', // 'FALLING', 'DEFLECTING', 'TRAPPED', 'IN_TRAY', 'FLYING_BACK'
+                    state: 'FALLING',
                     deflectProgress: 0,
-                    deflectFromX: 0,
-                    deflectFromY: 0,
-                    deflectToX: 0,
-                    deflectToY: 0,
+                    deflectFromX: 0, deflectFromY: 0,
+                    deflectToX: 0, deflectToY: 0,
                     targetPath: -1
-                };
+                });
 
-                this.marbles.push(marble);
-                this.logEvent(`${player.name} dropped a marble down Column ${col + 1}.`);
+                this.logEvent(`${player.name} dropped a marble in Chute ${col + 1}.`);
                 this.updateUI();
             }
 
+            requestEndTurn() {
+                if (this.mode !== 'risk' || this.inputLocked || this.isSimulating || this.isCollectingTray) return;
+                if (this.dropsThisTurn < 1 || !this.canLocalUserControlActivePlayer()) return;
+
+                if (this.sessionType === 'ONLINE_PLAYER') {
+                    this.broadcastToAll({ type: 'ONLINE_END_TURN_REQ' });
+                    return;
+                }
+                if (this.sessionType === 'ONLINE_HOST') {
+                    this.broadcastToAll({ type: 'ONLINE_END_TURN_EXEC' });
+                }
+                this.executeEndTurn();
+            }
+
+            executeEndTurn() {
+                this.logEvent(`✋ ${this.players[this.activePlayerIdx].name} ended their turn.`);
+                this.advanceTurn();
+            }
+
+            /* =========================================================
+               CPU DECISION ENGINE
+               ========================================================= */
+            checkCPUTurn() {
+                const p = this.players[this.activePlayerIdx];
+                if (!p || !p.isCPU || this.inputLocked || this.isSimulating || this.isCollectingTray) return;
+
+                this.updateBanner(`🤖 ${p.name} is analysing chutes…`);
+
+                const thinkTimer = setTimeout(() => {
+                    if (!this.players[this.activePlayerIdx]?.isCPU || this.isSimulating) return;
+
+                    if (this.mode === 'risk' && this.dropsThisTurn >= 1) {
+                        const evals = this.evaluateAllChutes();
+                        const best = evals[0];
+                        if (this.cpuDifficulty === 'easy' && Math.random() < 0.5) {
+                            this.executeEndTurn();
+                            return;
+                        }
+                        if (this.cpuDifficulty === 'medium' && (best.trayCount > 0 || Math.random() < 0.45)) {
+                            this.executeEndTurn();
+                            return;
+                        }
+                        if (this.cpuDifficulty === 'hard' && best.trayCount > 0) {
+                            this.executeEndTurn();
+                            return;
+                        }
+                    }
+
+                    const chosenCol = this.chooseBestChuteForCPU();
+                    this.executeMarbleDrop(chosenCol);
+                }, 750);
+
+                this.timers.push(thinkTimer);
+            }
+
+            evaluateAllChutes() {
+                const results = [];
+                for (let c = 0; c < NUM_CHUTES; c++) {
+                    const sim = simulateChuteOutcome(this.gates, c);
+                    let score = -(sim.trayCount * 100) + (sim.trappedCount * 15) + (sim.trappedRowSum * 2);
+                    if (this.mode === 'points') {
+                        score = -(sim.trayCount * 120) + (sim.trappedCount * 10);
+                    }
+                    results.push({ col: c, score, ...sim });
+                }
+                results.sort(() => Math.random() - 0.5);
+                results.sort((a, b) => b.score - a.score);
+                return results;
+            }
+
+            chooseBestChuteForCPU() {
+                const ranked = this.evaluateAllChutes();
+
+                if (this.cpuDifficulty === 'easy') {
+                    if (Math.random() < 0.7) {
+                        return Math.floor(Math.random() * NUM_CHUTES);
+                    }
+                    const pool = ranked.slice(0, 5);
+                    return pool[Math.floor(Math.random() * pool.length)].col;
+                }
+
+                if (this.cpuDifficulty === 'medium') {
+                    const safeMoves = ranked.filter(r => r.trayCount === 0);
+                    if (safeMoves.length > 0 && Math.random() < 0.85) {
+                        const topSafe = safeMoves.slice(0, Math.min(3, safeMoves.length));
+                        return topSafe[Math.floor(Math.random() * topSafe.length)].col;
+                    }
+                    return ranked[0].col;
+                }
+
+                return ranked[0].col;
+            }
+
+            /* =========================================================
+               PHYSICS STEP & TURN RESOLUTION
+               ========================================================= */
             updatePhysics() {
-                // Smooth Gate rotational transition
                 this.gates.forEach(g => {
                     const diff = g.targetAngle - g.angle;
-                    if (Math.abs(diff) > 0.01) {
-                        g.angle += diff * 0.25;
-                    } else {
-                        g.angle = g.targetAngle;
-                    }
+                    g.angle = Math.abs(diff) > 0.01 ? g.angle + diff * 0.26 : g.targetAngle;
                 });
 
                 let activeMotion = false;
+                const moving = this.marbles.filter(m => m.state === 'FALLING' || m.state === 'DEFLECTING');
+                moving.sort((a, b) => b.y - a.y);
 
-                // Sort falling marbles from lowest Y to highest Y
-                const fallingMarbles = this.marbles.filter(m => m.state === 'FALLING' || m.state === 'DEFLECTING');
-                fallingMarbles.sort((a, b) => b.y - a.y);
-
-                fallingMarbles.forEach(m => {
+                moving.forEach(m => {
                     activeMotion = true;
 
-                    // STATE: DEFLECTING (Deflecting through wall cutout gap into adjacent path)
                     if (m.state === 'DEFLECTING') {
-                        m.deflectProgress += 0.12;
+                        m.deflectProgress += 0.13;
                         if (m.deflectProgress >= 1) {
                             m.x = m.deflectToX;
                             m.y = m.deflectToY;
@@ -629,40 +1571,35 @@
                             m.vy = 4.5;
                         } else {
                             const t = m.deflectProgress;
-                            const invT = 1 - t;
-                            const ctrlX = (m.deflectFromX + m.deflectToX) / 2;
-                            const ctrlY = (m.deflectFromY + m.deflectToY) / 2 - 10;
-                            m.x = invT * invT * m.deflectFromX + 2 * invT * t * ctrlX + t * t * m.deflectToX;
-                            m.y = invT * invT * m.deflectFromY + 2 * invT * t * ctrlY + t * t * m.deflectToY;
+                            const inv = 1 - t;
+                            const cx = (m.deflectFromX + m.deflectToX) / 2;
+                            const cy = (m.deflectFromY + m.deflectToY) / 2 - 10;
+                            m.x = inv * inv * m.deflectFromX + 2 * inv * t * cx + t * t * m.deflectToX;
+                            m.y = inv * inv * m.deflectFromY + 2 * inv * t * cy + t * t * m.deflectToY;
                         }
                         return;
                     }
 
-                    // STATE: FALLING
                     if (m.state === 'FALLING') {
-                        m.vy = Math.min(m.vy + 0.35, 7.5);
+                        m.vy = Math.min(m.vy + 0.36, 7.6);
                         m.y += m.vy;
 
-                        // Check Reaching Bottom Collection Tray
                         if (m.y >= BUCKET_Y) {
                             m.y = BUCKET_Y;
                             m.state = 'IN_TRAY';
                             m.vy = 0;
                             audio.playTrayHit();
-                            this.logEvent(`⚠️ Marble reached the bottom tray!`);
+                            this.logEvent('⚠️ Avalanche! Marble reached the bottom tray!');
                             return;
                         }
-
-                        // Check Gate Mechanics
-                        this.checkGateMechanics(m);
+                        this.checkGateCollisions(m);
                     }
                 });
 
-                // Flying marbles back to active player hand animation
-                const flyingMarbles = this.marbles.filter(m => m.state === 'FLYING_BACK');
-                flyingMarbles.forEach(m => {
+                const flying = this.marbles.filter(m => m.state === 'FLYING_BACK');
+                flying.forEach(m => {
                     activeMotion = true;
-                    m.flyProgress += 0.08;
+                    m.flyProgress += 0.085;
                     if (m.flyProgress >= 1) {
                         this.marbles = this.marbles.filter(item => item.id !== m.id);
                     } else {
@@ -671,7 +1608,6 @@
                     }
                 });
 
-                // Handle Bottom Tray 1-Second Visible Delay & Turn Conclusion
                 if (this.isSimulating && !activeMotion) {
                     const trayMarbles = this.marbles.filter(m => m.state === 'IN_TRAY');
 
@@ -681,138 +1617,112 @@
                     } else if (!this.isCollectingTray) {
                         this.isCollectingTray = true;
                         this.trayTimer = Date.now();
-                        const player = this.players[this.activePlayerIdx];
-                        this.updateBanner(`📥 ${player.name} collects ${trayMarbles.length} marble(s) from tray...`);
-                    } else {
-                        // 1.0 second visible tray delay completed
-                        if (Date.now() - this.trayTimer >= 1000) {
-                            const count = trayMarbles.length;
-                            const activePlayer = this.players[this.activePlayerIdx];
-                            const cardEl = document.getElementById(`playerCard_${activePlayer.id}`);
-                            const cardRect = cardEl ? cardEl.getBoundingClientRect() : { left: 100, top: 50 };
-                            const canvasRect = this.canvas.getBoundingClientRect();
+                        const p = this.players[this.activePlayerIdx];
+                        const verb = this.mode === 'points' ? 'takes penalty for' : 'collects';
+                        this.updateBanner(`📥 ${p.name} ${verb} ${trayMarbles.length} tray marble(s)…`);
+                    } else if (Date.now() - this.trayTimer >= 900) {
+                        const count = trayMarbles.length;
+                        const activePlayer = this.players[this.activePlayerIdx];
+                        const cardEl = document.getElementById(`playerCard_${activePlayer.id}`);
+                        const cardRect = cardEl ? cardEl.getBoundingClientRect() : { left: 100, top: 50, width: 100, height: 50 };
+                        const canvasRect = this.canvas.getBoundingClientRect();
 
-                            const targetX = (cardRect.left + cardRect.width / 2 - canvasRect.left) * (CANVAS_WIDTH / canvasRect.width);
-                            const targetY = (cardRect.top + cardRect.height / 2 - canvasRect.top) * (CANVAS_HEIGHT / canvasRect.height);
+                        const targetX = (cardRect.left + cardRect.width / 2 - canvasRect.left) * (CANVAS_WIDTH / canvasRect.width);
+                        const targetY = (cardRect.top + cardRect.height / 2 - canvasRect.top) * (CANVAS_HEIGHT / canvasRect.height);
 
-                            trayMarbles.forEach(m => {
-                                m.state = 'FLYING_BACK';
-                                m.flyProgress = 0;
-                                m.flyStartX = m.x;
-                                m.flyStartY = m.y;
-                                m.flyEndX = targetX;
-                                m.flyEndY = targetY;
-                            });
+                        trayMarbles.forEach(m => {
+                            m.state = 'FLYING_BACK';
+                            m.flyProgress = 0;
+                            m.flyStartX = m.x;
+                            m.flyStartY = m.y;
+                            m.flyEndX = targetX;
+                            m.flyEndY = targetY;
+                        });
 
+                        if (this.mode === 'points') {
+                            activePlayer.penaltyPoints += count;
+                            this.bankMarbles += count;
+                        } else {
                             activePlayer.marbles += count;
-                            this.isCollectingTray = false;
-                            this.isSimulating = false;
-                            this.finishTurn(count);
                         }
+
+                        this.isCollectingTray = false;
+                        this.isSimulating = false;
+                        this.finishTurn(count);
                     }
                 }
             }
 
-            checkGateMechanics(m) {
+            checkGateCollisions(m) {
                 const path = m.path;
-
                 this.gates.forEach(g => {
-                    const isLeftPath = (g.wall === path + 1);
-                    const isRightPath = (g.wall === path);
+                    const isLeftChute = (g.wall === path + 1);
+                    const isRightChute = (g.wall === path);
+                    if (!isLeftChute && !isRightChute) return;
 
-                    if (!isLeftPath && !isRightPath) return;
+                    const cupY = g.y - 34;
+                    const wingY = g.y + 12;
 
-                    const cupY = g.y - 32;  // Height of upper cup
-                    const wingY = g.y + 10; // Height of lower wing
-
-                    // CASE 1: MARBLE ON LEFT PATH (P = g.wall - 1)
-                    if (isLeftPath) {
-                        // Check Cup Level (BLOCKED SIDE)
-                        if (g.state === -1 && Math.abs(m.y - cupY) < 12) { // Gate facing LEFT
+                    if (isLeftChute) {
+                        if (g.state === -1 && Math.abs(m.y - cupY) < 12) {
                             if (g.holdingMarble === null) {
-                                // CUP EMPTY -> LAND AND TRAP
                                 m.state = 'TRAPPED';
-                                m.x = g.x - 18;
+                                m.x = g.x - 19;
                                 m.y = cupY;
                                 m.vy = 0;
                                 g.holdingMarble = m;
                                 audio.playCatch();
-                                this.logEvent(`Marble caught in Gate (Wall ${g.wall}, Row ${g.row + 1}).`);
                             } else if (g.holdingMarble !== m) {
-                                // CUP OCCUPIED -> DEFLECT THROUGH WALL GAP RIGHT!
                                 m.state = 'DEFLECTING';
                                 m.deflectProgress = 0;
-                                m.deflectFromX = m.x;
-                                m.deflectFromY = m.y;
-                                m.targetPath = path + 1; // Right path
-                                m.deflectToX = this.getPathCenterX(m.targetPath);
-                                m.deflectToY = g.y + 10;
+                                m.deflectFromX = m.x; m.deflectFromY = m.y;
+                                m.targetPath = path + 1;
+                                m.deflectToX = this.getChuteCenterX(m.targetPath);
+                                m.deflectToY = g.y + 12;
                                 audio.playDeflection();
-                                this.logEvent(`🔀 Path ${path + 1} blocked! Marble deflected through wall gap into Path ${m.targetPath + 1}.`);
                             }
                         }
-
-                        // Check Wing Level (OPEN SIDE)
-                        if (g.state === 1 && Math.abs(m.y - wingY) < 14) { // Gate facing RIGHT (Left path OPEN)
-                            // Passes left path -> FLIPS GATE TO FACING LEFT (-1)!
+                        if (g.state === 1 && Math.abs(m.y - wingY) < 14) {
                             g.state = -1;
                             g.targetAngle = -MAX_ANGLE;
                             audio.playGateFlip();
-
-                            // RELEASE TRAPPED MARBLE ON RIGHT CUP IF PRESENT
                             if (g.holdingMarble !== null) {
-                                const released = g.holdingMarble;
+                                const rel = g.holdingMarble;
                                 g.holdingMarble = null;
-                                released.state = 'FALLING';
-                                released.vy = 3.5;
-                                audio.playGateFlip();
-                                this.logEvent(`✨ Gate on Wall ${g.wall} flipped! Released trapped marble down Path ${released.path + 1}!`);
+                                rel.state = 'FALLING';
+                                rel.vy = 3.5;
                             }
                         }
                     }
 
-                    // CASE 2: MARBLE ON RIGHT PATH (P = g.wall)
-                    if (isRightPath) {
-                        // Check Cup Level (BLOCKED SIDE)
-                        if (g.state === 1 && Math.abs(m.y - cupY) < 12) { // Gate facing RIGHT
+                    if (isRightChute) {
+                        if (g.state === 1 && Math.abs(m.y - cupY) < 12) {
                             if (g.holdingMarble === null) {
-                                // CUP EMPTY -> LAND AND TRAP
                                 m.state = 'TRAPPED';
-                                m.x = g.x + 18;
+                                m.x = g.x + 19;
                                 m.y = cupY;
                                 m.vy = 0;
                                 g.holdingMarble = m;
                                 audio.playCatch();
-                                this.logEvent(`Marble caught in Gate (Wall ${g.wall}, Row ${g.row + 1}).`);
                             } else if (g.holdingMarble !== m) {
-                                // CUP OCCUPIED -> DEFLECT THROUGH WALL GAP LEFT!
                                 m.state = 'DEFLECTING';
                                 m.deflectProgress = 0;
-                                m.deflectFromX = m.x;
-                                m.deflectFromY = m.y;
-                                m.targetPath = path - 1; // Left path
-                                m.deflectToX = this.getPathCenterX(m.targetPath);
-                                m.deflectToY = g.y + 10;
+                                m.deflectFromX = m.x; m.deflectFromY = m.y;
+                                m.targetPath = path - 1;
+                                m.deflectToX = this.getChuteCenterX(m.targetPath);
+                                m.deflectToY = g.y + 12;
                                 audio.playDeflection();
-                                this.logEvent(`🔀 Path ${path + 1} blocked! Marble deflected through wall gap into Path ${m.targetPath + 1}.`);
                             }
                         }
-
-                        // Check Wing Level (OPEN SIDE)
-                        if (g.state === -1 && Math.abs(m.y - wingY) < 14) { // Gate facing LEFT (Right path OPEN)
-                            // Passes right path -> FLIPS GATE TO FACING RIGHT (1)!
+                        if (g.state === -1 && Math.abs(m.y - wingY) < 14) {
                             g.state = 1;
                             g.targetAngle = MAX_ANGLE;
                             audio.playGateFlip();
-
-                            // RELEASE TRAPPED MARBLE ON LEFT CUP IF PRESENT
                             if (g.holdingMarble !== null) {
-                                const released = g.holdingMarble;
+                                const rel = g.holdingMarble;
                                 g.holdingMarble = null;
-                                released.state = 'FALLING';
-                                released.vy = 3.5;
-                                audio.playGateFlip();
-                                this.logEvent(`✨ Gate on Wall ${g.wall} flipped! Released trapped marble down Path ${released.path + 1}!`);
+                                rel.state = 'FALLING';
+                                rel.vy = 3.5;
                             }
                         }
                     }
@@ -822,97 +1732,127 @@
             advanceTurn() {
                 this.dropsThisTurn = 0;
                 this.activePlayerIdx = (this.activePlayerIdx + 1) % this.numPlayers;
-                this.logEvent(`➡️ ${this.players[this.activePlayerIdx].name}'s turn.`);
-            }
 
-            endTurn() {
-                const player = this.players[this.activePlayerIdx];
-                if (!player || player.isSolo) return;
-                if (this.inputLocked || this.isSimulating || this.isCollectingTray) return;
-                if (this.dropsThisTurn < 1) return; // must drop at least one marble
-                this.logEvent(`✋ ${player.name} ended their turn after ${this.dropsThisTurn} drop(s).`);
-                this.advanceTurn();
+                if (this.mode === 'partnership') {
+                    let guard = 0;
+                    while (this.players[this.activePlayerIdx].marbles === 0 && guard < 4) {
+                        this.activePlayerIdx = (this.activePlayerIdx + 1) % this.numPlayers;
+                        guard++;
+                    }
+                }
                 this.updateUI();
+                this.checkCPUTurn();
             }
 
             finishTurn(collectedCount) {
-                const activePlayer = this.players[this.activePlayerIdx];
+                const p = this.players[this.activePlayerIdx];
+                const trappedCount = this.marbles.filter(m => m.state === 'TRAPPED').length;
 
-                if (activePlayer.isSolo) {
-                    const trappedCount = this.marbles.filter(m => m.state === 'TRAPPED').length;
-                    if (trappedCount === 24 && activePlayer.marbles === 0) {
+                if (this.mode === 'solitaire') {
+                    if (trappedCount === 24 && p.marbles === 0) {
                         audio.playVictory();
-                        showWinModal(activePlayer, "Solo Challenge Master! All 24 red marbles placed on board gates!");
-                        return;
-                    }
-                    if (collectedCount > 0) {
-                        this.logEvent(`📥 Picked up ${collectedCount} marble(s) back to hand. (${trappedCount}/24 on board)`);
-                    } else {
-                        this.logEvent(`✅ Marble placed safely on board! (${trappedCount}/24 on board)`);
-                    }
-                } else {
-                    if (collectedCount > 0) {
-                        // A marble fell all the way through: take everything from the tray, turn ends
-                        this.logEvent(`📥 ${activePlayer.name} had to take ${collectedCount} marble(s) from the tray. Hand count: ${activePlayer.marbles}. Turn over!`);
-                        this.advanceTurn();
-                    } else if (activePlayer.marbles <= 0) {
-                        this.logEvent(`✅ ${activePlayer.name} placed their last marble!`);
-                        audio.playVictory();
-                        showWinModal(activePlayer, "Successfully emptied their hand of all marbles!");
+                        this.showWinModal('Solitaire Master!', 'All 24 gates are loaded simultaneously with 0 marbles in the tray!');
                         this.updateUI();
                         return;
-                    } else if (this.dropsThisTurn >= MAX_DROPS_PER_TURN) {
-                        this.logEvent(`✅ Safe drop! ${activePlayer.name} used all ${MAX_DROPS_PER_TURN} drops. (${activePlayer.marbles} in hand)`);
-                        this.advanceTurn();
-                    } else {
-                        this.logEvent(`✅ Safe drop! ${activePlayer.name} has dropped ${this.dropsThisTurn}/${MAX_DROPS_PER_TURN}. Drop again or end turn. (${activePlayer.marbles} in hand)`);
                     }
+                    this.logEvent(collectedCount > 0
+                        ? `📥 Collected ${collectedCount} marble(s). (${trappedCount}/24 gates loaded)`
+                        : `✅ Gate loaded! (${trappedCount}/24 gates loaded)`);
+                    this.updateUI();
+                    return;
                 }
 
-                this.updateUI();
+                if (this.mode === 'points') {
+                    if (collectedCount > 0) {
+                        this.logEvent(`⚠️ ${p.name} took +${collectedCount} penalty point(s). (Total: ${p.penaltyPoints})`);
+                    } else {
+                        this.logEvent(`✅ Safe drop by ${p.name}!`);
+                    }
+                    if (this.bankMarbles <= 0) {
+                        const sorted = [...this.players].sort((a, b) => a.penaltyPoints - b.penaltyPoints);
+                        audio.playVictory();
+                        this.showWinModal(`${sorted[0].name} Wins!`, `Lowest penalty score with ${sorted[0].penaltyPoints} point(s)!`);
+                        this.updateUI();
+                        return;
+                    }
+                    this.advanceTurn();
+                    return;
+                }
+
+                if (this.mode === 'partnership') {
+                    const teamAMarbles = this.players[0].marbles + this.players[2].marbles;
+                    const teamBMarbles = this.players[1].marbles + this.players[3].marbles;
+                    if (collectedCount === 0 && (teamAMarbles === 0 || teamBMarbles === 0)) {
+                        const winTeam = teamAMarbles === 0
+                            ? `${this.players[0].name} & ${this.players[2].name}`
+                            : `${this.players[1].name} & ${this.players[3].name}`;
+                        audio.playVictory();
+                        this.showWinModal(`${winTeam} Win!`, 'Both partners emptied their hands!');
+                        this.updateUI();
+                        return;
+                    }
+                    this.advanceTurn();
+                    return;
+                }
+
+                if (collectedCount > 0) {
+                    this.logEvent(`📥 ${p.name} collected ${collectedCount} marble(s) from the tray.`);
+                    this.advanceTurn();
+                } else if (p.marbles <= 0) {
+                    audio.playVictory();
+                    this.showWinModal(`${p.name} Wins!`, 'Successfully emptied their hand of all marbles!');
+                    this.updateUI();
+                    return;
+                } else if (this.mode === 'risk' && this.dropsThisTurn < 3) {
+                    this.logEvent(`✅ Safe drop (${this.dropsThisTurn}/3).`);
+                    this.updateUI();
+                    if (p.isCPU) this.checkCPUTurn();
+                } else {
+                    this.advanceTurn();
+                }
             }
 
+            /* =========================================================
+               CANVAS RENDERING
+               ========================================================= */
             render() {
                 this.ctx.clearRect(0, 0, CANVAS_WIDTH, CANVAS_HEIGHT);
-
-                // 1. Dark Board Background
-                this.ctx.fillStyle = "#070a12";
+                this.ctx.fillStyle = '#070a12';
                 this.ctx.fillRect(0, 0, CANVAS_WIDTH, CANVAS_HEIGHT);
 
-                // 2. Channel Guides & Hover Highlights
-                for (let c = 0; c < NUM_PATHS; c++) {
-                    const x = c * PATH_WIDTH;
-                    if (c === this.hoveredCol && !this.isSimulating) {
-                        this.ctx.fillStyle = "rgba(56, 189, 248, 0.08)";
-                        this.ctx.fillRect(x, 0, PATH_WIDTH, BUCKET_Y);
+                const activeP = this.players[this.activePlayerIdx];
+                const canInteract = this.canLocalUserControlActivePlayer() && !this.isSimulating && !this.inputLocked;
+
+                for (let c = 0; c < NUM_CHUTES; c++) {
+                    const x = c * CHUTE_WIDTH;
+                    if (c === this.hoveredCol && canInteract) {
+                        this.ctx.fillStyle = 'rgba(56, 189, 248, 0.08)';
+                        this.ctx.fillRect(x, 0, CHUTE_WIDTH, BUCKET_Y);
                     }
-                    this.ctx.strokeStyle = "rgba(255, 255, 255, 0.03)";
+                    this.ctx.strokeStyle = 'rgba(255, 255, 255, 0.035)';
                     this.ctx.lineWidth = 1;
                     this.ctx.beginPath();
-                    this.ctx.moveTo(x + PATH_WIDTH / 2, 0);
-                    this.ctx.lineTo(x + PATH_WIDTH / 2, BUCKET_Y);
+                    this.ctx.moveTo(x + CHUTE_WIDTH / 2, 0);
+                    this.ctx.lineTo(x + CHUTE_WIDTH / 2, BUCKET_Y);
                     this.ctx.stroke();
+
+                    this.ctx.fillStyle = 'rgba(148, 163, 184, 0.22)';
+                    this.ctx.font = '800 15px Outfit, sans-serif';
+                    this.ctx.textAlign = 'center';
+                    this.ctx.fillText(c + 1, x + CHUTE_WIDTH / 2, 52);
                 }
 
-                // 3. Render Barrier Walls & Prominent Wall Gaps
                 this.renderWalls();
-
-                // 4. Render Symmetrical Flip-Flop Rocker Gates
                 this.gates.forEach(g => this.renderGate(g));
-
-                // 5. Render Glossy 3D Red Marbles
                 this.marbles.forEach(m => this.renderMarble(m));
-
-                // 6. Render Bottom Tray
                 this.renderBottomTray();
 
-                // 7. Hover Drop Indicator Preview
-                if (this.hoveredCol >= 0 && !this.isSimulating) {
-                    const activePlayer = this.players[this.activePlayerIdx];
-                    if (activePlayer && activePlayer.marbles > 0) {
+                if (this.hoveredCol >= 0 && canInteract && activeP) {
+                    const hasMarble = this.mode === 'points' ? this.bankMarbles > 0 : activeP.marbles > 0;
+                    if (hasMarble) {
                         this.renderMarble({
-                            x: this.getPathCenterX(this.hoveredCol),
-                            y: 25,
+                            x: this.getChuteCenterX(this.hoveredCol),
+                            y: 26,
                             preview: true
                         });
                     }
@@ -920,38 +1860,27 @@
             }
 
             renderWalls() {
-                this.ctx.fillStyle = "#64748b"; // Sleek gray walls
-
-                for (let w = 0; w <= NUM_PATHS; w++) {
+                this.ctx.fillStyle = '#64748b';
+                for (let w = 0; w <= NUM_CHUTES; w++) {
                     const x = this.getWallX(w) - WALL_THICKNESS / 2;
-
-                    // Outer side walls solid
-                    if (w === 0 || w === NUM_PATHS) {
+                    if (w === 0 || w === NUM_CHUTES) {
                         this.ctx.fillRect(x, 0, WALL_THICKNESS, BUCKET_Y);
                         continue;
                     }
-
                     let currentY = 0;
-                    const wallGates = this.gates.filter(g => g.wall === w).sort((a,b) => a.y - b.y);
-
+                    const wallGates = this.gates.filter(g => g.wall === w).sort((a, b) => a.y - b.y);
                     wallGates.forEach(g => {
-                        // Prominent wall gap cutout right above each gate pivot
-                        const gapTop = g.y - 55;
+                        const gapTop = g.y - 58;
                         const gapBottom = g.y - 12;
-
                         if (gapTop > currentY) {
                             this.ctx.fillRect(x, currentY, WALL_THICKNESS, gapTop - currentY);
                         }
-
-                        // Rounded gap tips for smooth visual cutout
                         this.ctx.beginPath();
-                        this.ctx.arc(x + WALL_THICKNESS/2, gapTop, WALL_THICKNESS/2, 0, Math.PI*2);
-                        this.ctx.arc(x + WALL_THICKNESS/2, gapBottom, WALL_THICKNESS/2, 0, Math.PI*2);
+                        this.ctx.arc(x + WALL_THICKNESS / 2, gapTop, WALL_THICKNESS / 2, 0, Math.PI * 2);
+                        this.ctx.arc(x + WALL_THICKNESS / 2, gapBottom, WALL_THICKNESS / 2, 0, Math.PI * 2);
                         this.ctx.fill();
-
                         currentY = gapBottom;
                     });
-
                     if (currentY < BUCKET_Y) {
                         this.ctx.fillRect(x, currentY, WALL_THICKNESS, BUCKET_Y - currentY);
                     }
@@ -963,35 +1892,31 @@
                 this.ctx.translate(g.x, g.y);
                 this.ctx.rotate(g.angle);
 
-                this.ctx.fillStyle = "#09090b";
-                this.ctx.strokeStyle = "#475569";
+                this.ctx.fillStyle = '#09090b';
+                this.ctx.strokeStyle = '#475569';
                 this.ctx.lineWidth = 2;
 
-                // Central Stem
                 this.ctx.beginPath();
-                this.ctx.roundRect(-5, -30, 10, 60, 3);
+                this.ctx.roundRect(-5.5, -32, 11, 64, 3);
                 this.ctx.fill();
                 this.ctx.stroke();
 
-                // Upper Crescent Cup (Symmetrical curve)
                 this.ctx.beginPath();
-                this.ctx.arc(0, -30, 22, Math.PI * 0.85, Math.PI * 0.15, true);
-                this.ctx.arc(0, -35, 16, Math.PI * 0.15, Math.PI * 0.85, false);
+                this.ctx.arc(0, -32, 23, Math.PI * 0.85, Math.PI * 0.15, true);
+                this.ctx.arc(0, -37, 17, Math.PI * 0.15, Math.PI * 0.85, false);
                 this.ctx.closePath();
                 this.ctx.fill();
                 this.ctx.stroke();
 
-                // Lower Crescent Wing (Symmetrical curve)
                 this.ctx.beginPath();
-                this.ctx.arc(0, 30, 22, Math.PI * 0.15, Math.PI * 0.85, false);
-                this.ctx.arc(0, 35, 16, Math.PI * 0.85, Math.PI * 0.15, true);
+                this.ctx.arc(0, 32, 23, Math.PI * 0.15, Math.PI * 0.85, false);
+                this.ctx.arc(0, 37, 17, Math.PI * 0.85, Math.PI * 0.15, true);
                 this.ctx.closePath();
                 this.ctx.fill();
                 this.ctx.stroke();
 
-                // White Pivot Pin Circle
-                this.ctx.fillStyle = "#ffffff";
-                this.ctx.strokeStyle = "#000000";
+                this.ctx.fillStyle = '#ffffff';
+                this.ctx.strokeStyle = '#000000';
                 this.ctx.lineWidth = 1.5;
                 this.ctx.beginPath();
                 this.ctx.arc(0, 0, 4.5, 0, Math.PI * 2);
@@ -1003,20 +1928,13 @@
 
             renderMarble(m) {
                 this.ctx.save();
+                if (m.preview) this.ctx.globalAlpha = 0.5;
 
-                if (m.preview) {
-                    this.ctx.globalAlpha = 0.5;
-                }
-
-                this.ctx.shadowColor = "rgba(0, 0, 0, 0.75)";
+                this.ctx.shadowColor = 'rgba(0, 0, 0, 0.75)';
                 this.ctx.shadowBlur = 8;
                 this.ctx.shadowOffsetY = 4;
 
-                const grad = this.ctx.createRadialGradient(
-                    m.x - 6, m.y - 6, 3,
-                    m.x, m.y, MARBLE_RADIUS
-                );
-
+                const grad = this.ctx.createRadialGradient(m.x - 6, m.y - 6, 3, m.x, m.y, MARBLE_RADIUS);
                 grad.addColorStop(0, '#fca5a5');
                 grad.addColorStop(0.35, '#ef4444');
                 grad.addColorStop(0.8, '#991b1b');
@@ -1028,247 +1946,283 @@
                 this.ctx.fill();
 
                 this.ctx.shadowBlur = 0;
-                this.ctx.fillStyle = "rgba(255, 255, 255, 0.85)";
+                this.ctx.fillStyle = 'rgba(255, 255, 255, 0.85)';
                 this.ctx.beginPath();
-                this.ctx.arc(m.x - 5, m.y - 6, MARBLE_RADIUS * 0.35, 0, Math.PI * 2);
+                this.ctx.arc(m.x - 5.5, m.y - 6.5, MARBLE_RADIUS * 0.34, 0, Math.PI * 2);
                 this.ctx.fill();
-
                 this.ctx.restore();
             }
 
             renderBottomTray() {
-                this.ctx.fillStyle = "#0f172a";
+                this.ctx.fillStyle = '#0f172a';
                 this.ctx.fillRect(0, BUCKET_Y, CANVAS_WIDTH, CANVAS_HEIGHT - BUCKET_Y);
 
-                this.ctx.strokeStyle = "#38bdf8";
+                this.ctx.strokeStyle = '#38bdf8';
                 this.ctx.lineWidth = 3;
                 this.ctx.beginPath();
                 this.ctx.moveTo(0, BUCKET_Y);
                 this.ctx.lineTo(CANVAS_WIDTH, BUCKET_Y);
                 this.ctx.stroke();
 
-                this.ctx.fillStyle = "#94a3b8";
-                this.ctx.font = "bold 12px Inter, sans-serif";
-                this.ctx.textAlign = "center";
-                this.ctx.fillText("BOTTOM COLLECTION TRAY", CANVAS_WIDTH / 2, BUCKET_Y + 50);
+                this.ctx.fillStyle = '#94a3b8';
+                this.ctx.font = 'bold 12px Inter, sans-serif';
+                this.ctx.textAlign = 'center';
+                this.ctx.fillText('BOTTOM COLLECTION TRAY', CANVAS_WIDTH / 2, BUCKET_Y + 46);
             }
 
+            /* =========================================================
+               UI UPDATES & SETUP BINDINGS
+               ========================================================= */
             logEvent(msg) {
                 const logEl = document.getElementById('eventLog');
-                const time = new Date().toLocaleTimeString([], { hour12: false, minute:'2-digit', second:'2-digit' });
-                const item = document.createElement('div');
-                item.className = "text-slate-300";
-                item.innerHTML = `<span class="text-slate-500">[${time}]</span> ${msg}`;
-                logEl.appendChild(item);
+                const time = new Date().toLocaleTimeString([], { hour12: false, minute: '2-digit', second: '2-digit' });
+                const div = document.createElement('div');
+                div.innerHTML = `<span class="text-slate-500">[${time}]</span> ${esc(msg)}`;
+                logEl.appendChild(div);
                 logEl.scrollTop = logEl.scrollHeight;
             }
 
-            updateBanner(text) {
-                const activeP = this.players[this.activePlayerIdx];
-                if (activeP) {
-                    if (activeP.isSolo) {
-                        const trapped = this.marbles.filter(m => m.state === 'TRAPPED').length;
-                        document.getElementById('turnBannerText').innerText = text || `${activeP.name} — ${trapped}/24 Marbles Placed on Board`;
+            updateBanner(customText) {
+                const p = this.players[this.activePlayerIdx];
+                if (!p) return;
+                const trapped = this.marbles.filter(m => m.state === 'TRAPPED').length;
+                const isMyTurn = this.canLocalUserControlActivePlayer();
+                let text = customText;
+
+                if (!text) {
+                    if (p.isCPU) {
+                        text = `🤖 ${p.name}'s Turn…`;
+                    } else if (!isMyTurn) {
+                        text = `⏳ Waiting for ${p.name}…`;
+                    } else if (this.mode === 'solitaire') {
+                        text = `${p.name} — ${trapped}/24 Gates Loaded`;
+                    } else if (this.mode === 'points') {
+                        text = `Your Turn — Drop 1 Marble (${this.bankMarbles} in bank)`;
+                    } else if (this.mode === 'risk') {
+                        text = `Your Turn — ${this.dropsThisTurn}/3 Drops Used`;
                     } else {
-                        const dropInfo = this.dropsThisTurn === 0
-                            ? `Drop at least 1 (up to ${MAX_DROPS_PER_TURN})`
-                            : `${this.dropsThisTurn}/${MAX_DROPS_PER_TURN} dropped — drop again or end turn`;
-                        document.getElementById('turnBannerText').innerText = text || `${activeP.name}'s Turn — ${dropInfo}`;
+                        text = `${this.sessionType === 'LOCAL' ? p.name + "'s" : 'Your'} Turn — Drop 1 Marble in Chute 1–9`;
                     }
-                    document.getElementById('turnIndicatorDot').className = `w-3 h-3 rounded-full bg-sky-400 animate-ping`;
                 }
+                document.getElementById('turnBannerText').textContent = text;
             }
 
             updateUI() {
+                const trappedCount = this.marbles.filter(m => m.state === 'TRAPPED').length;
+                document.getElementById('boardLoadedCount').textContent = `${trappedCount} / 24`;
+                document.getElementById('bankCount').textContent = this.bankMarbles;
+
                 const sb = document.getElementById('scoreboard');
                 sb.innerHTML = '';
 
                 this.players.forEach((p, idx) => {
                     const isActive = (idx === this.activePlayerIdx);
-                    
-                    // Render visual red marble icons for hand inventory
-                    let marblesIconsHtml = '<div class="flex flex-wrap gap-1 mt-1.5 max-h-16 overflow-y-auto pr-1">';
-                    for (let i = 0; i < p.marbles; i++) {
-                        marblesIconsHtml += '<span class="mini-red-marble"></span>';
-                    }
-                    if (p.marbles === 0) {
-                        marblesIconsHtml += '<span class="text-[10px] text-emerald-400 font-bold">0 Marbles Left!</span>';
-                    }
-                    marblesIconsHtml += '</div>';
+                    const isSelfOnline = (this.sessionType !== 'LOCAL' && p.peerId === this.myPeerId);
+                    let badges = '';
 
-                    sb.innerHTML += `
-                        <div id="playerCard_${p.id}" class="glass-panel p-3 rounded-2xl border ${isActive ? 'player-card-active' : 'border-slate-800 opacity-65'} transition">
-                            <div class="flex items-center justify-between">
-                                <span class="text-xs font-extrabold text-slate-100">${p.name}</span>
-                                <span class="flex items-center gap-1">
-                                    ${idx === this.firstPlayerIdx ? '<span class="text-[10px] font-bold px-2 py-0.5 rounded-full bg-amber-500/20 text-amber-400 border border-amber-400/30" title="Randomly chosen to go first">🎲 First</span>' : ''}
-                                    ${isActive ? '<span class="text-[10px] font-bold px-2 py-0.5 rounded-full bg-sky-500/20 text-sky-400 border border-sky-400/30">Active</span>' : ''}
-                                </span>
-                            </div>
+                    if (isSelfOnline) {
+                        badges += `<span class="text-[9px] font-bold px-1.5 py-0.5 rounded bg-indigo-500/20 text-indigo-300 border border-indigo-400/30">You</span>`;
+                    }
+                    if (p.isCPU) {
+                        badges += `<span class="text-[9px] font-bold px-1.5 py-0.5 rounded bg-indigo-500/20 text-indigo-300 border border-indigo-400/30">CPU</span>`;
+                    }
+                    if (p.team) {
+                        const c = idx % 2 === 0 ? 'text-sky-300 bg-sky-500/15 border-sky-500/30' : 'text-emerald-300 bg-emerald-500/15 border-emerald-500/30';
+                        badges += `<span class="text-[9px] font-bold px-1.5 py-0.5 rounded border ${c}">${p.team}</span>`;
+                    }
+                    if (isActive) {
+                        badges += `<span class="text-[9px] font-bold px-1.5 py-0.5 rounded bg-sky-500/20 text-sky-300 border border-sky-400/30">Turn</span>`;
+                    }
+
+                    let bodyHtml = '';
+                    if (this.mode === 'points') {
+                        bodyHtml = `
+                            <div class="flex items-baseline gap-2 mt-1">
+                                <span class="text-2xl font-black font-outfit text-rose-400">${p.penaltyPoints}</span>
+                                <span class="text-[10px] text-slate-400 uppercase font-semibold">Penalty Pts</span>
+                            </div>`;
+                    } else {
+                        let icons = '<div class="flex flex-wrap gap-1 mt-1.5 max-h-12 overflow-y-auto">';
+                        for (let i = 0; i < p.marbles; i++) icons += '<span class="mini-marble"></span>';
+                        if (p.marbles === 0) icons += '<span class="text-[10px] text-emerald-400 font-bold">0 Marbles Left!</span>';
+                        icons += '</div>';
+
+                        bodyHtml = `
                             <div class="flex items-baseline gap-2 mt-1">
                                 <span class="text-2xl font-black font-outfit text-white">${p.marbles}</span>
-                                <span class="text-[10px] text-slate-400 font-medium uppercase tracking-wider">In Hand</span>
+                                <span class="text-[10px] text-slate-400 uppercase font-semibold">In Hand</span>
+                            </div>${icons}`;
+                    }
+
+                    sb.innerHTML += `
+                        <div id="playerCard_${p.id}" class="glass-panel p-3 rounded-2xl border ${isActive ? 'player-card-active' : 'border-slate-800 opacity-70'} transition">
+                            <div class="flex items-center justify-between gap-1">
+                                <span class="text-xs font-extrabold text-slate-100 truncate">${esc(p.name)}</span>
+                                <div class="flex items-center gap-1">${badges}</div>
                             </div>
-                            ${marblesIconsHtml}
-                        </div>
-                    `;
+                            ${bodyHtml}
+                        </div>`;
                 });
 
                 this.updateBanner();
 
-                // Drop Column Buttons
+                const canAct = this.canLocalUserControlActivePlayer() && !this.inputLocked && !this.isSimulating && !this.isCollectingTray;
+
                 const dropContainer = document.getElementById('dropZoneContainer');
                 dropContainer.innerHTML = '';
-                for (let c = 0; c < NUM_PATHS; c++) {
+                for (let c = 0; c < NUM_CHUTES; c++) {
                     const btn = document.createElement('button');
-                    btn.className = `drop-btn py-2 bg-slate-900/90 hover:bg-sky-500/20 text-slate-200 border border-slate-700 rounded-xl font-bold text-xs flex flex-col items-center justify-center shadow-md`;
-                    btn.disabled = this.inputLocked || this.isSimulating || this.isCollectingTray;
-                    btn.innerHTML = `<span>Col ${c + 1}</span><span class="text-[10px] text-sky-400">↓</span>`;
-                    btn.onclick = () => this.dropMarble(c);
-                    btn.onmouseenter = () => this.hoveredCol = c;
-                    btn.onmouseleave = () => this.hoveredCol = -1;
+                    btn.className = 'drop-btn py-2 bg-slate-900/90 text-slate-200 border border-slate-700 rounded-xl font-bold text-xs flex flex-col items-center justify-center shadow';
+                    btn.disabled = !canAct;
+                    btn.innerHTML = `<span>${c + 1}</span><span class="text-[10px] text-sky-400">▼</span>`;
+                    btn.onclick = () => this.requestDropMarble(c);
+                    btn.onmouseenter = () => { if (canAct) this.hoveredCol = c; };
+                    btn.onmouseleave = () => { this.hoveredCol = -1; };
                     dropContainer.appendChild(btn);
                 }
 
                 const endBtn = document.getElementById('btnEndTurn');
-                const activeP = this.players[this.activePlayerIdx];
-                endBtn.classList.toggle('hidden', !activeP || activeP.isSolo);
-                endBtn.disabled = this.inputLocked || this.isSimulating || this.isCollectingTray || this.dropsThisTurn < 1;
-                endBtn.innerText = this.dropsThisTurn < 1 ? '✋ End Turn (drop at least 1 marble first)' : `✋ End Turn (${this.dropsThisTurn}/${MAX_DROPS_PER_TURN} dropped)`;
+                endBtn.classList.toggle('hidden', this.mode !== 'risk');
+                endBtn.disabled = !canAct || this.dropsThisTurn < 1;
 
-                document.getElementById('simStateBadge').innerText = (this.isSimulating || this.isCollectingTray) ? "Simulating..." : "Ready";
-                document.getElementById('simStateBadge').className = (this.isSimulating || this.isCollectingTray) 
-                    ? "px-2 py-0.5 rounded-full text-[10px] font-semibold bg-amber-500/20 text-amber-400 border border-amber-500/30 animate-pulse" 
-                    : "px-2 py-0.5 rounded-full text-[10px] font-semibold bg-emerald-500/20 text-emerald-400 border border-emerald-500/30";
-            }
-        }
-
-        let game = null;
-
-        window.addEventListener('load', () => {
-            game = new CascadeGame();
-            game.startMatch(2, ["Player 1", "Player 2"], 12);
-
-            const canvas = document.getElementById('gameCanvas');
-            canvas.addEventListener('mousemove', (e) => {
-                const rect = canvas.getBoundingClientRect();
-                const scaleX = CANVAS_WIDTH / rect.width;
-                const mouseX = (e.clientX - rect.left) * scaleX;
-                const col = Math.floor(mouseX / PATH_WIDTH);
-                game.hoveredCol = (col >= 0 && col < NUM_PATHS) ? col : -1;
-            });
-
-            canvas.addEventListener('mouseleave', () => {
-                game.hoveredCol = -1;
-            });
-
-            canvas.addEventListener('click', () => {
-                if (game.hoveredCol >= 0 && game.hoveredCol < NUM_PATHS) {
-                    game.dropMarble(game.hoveredCol);
-                }
-            });
-
-            // Fullscreen Button
-            document.getElementById('btnFullscreen').onclick = () => {
-                if (!document.fullscreenElement) {
-                    document.documentElement.requestFullscreen().catch(() => {});
-                    document.getElementById('fullscreenIcon').innerText = "🗗";
-                } else {
-                    document.exitFullscreen().catch(() => {});
-                    document.getElementById('fullscreenIcon').innerText = "⛶";
-                }
-            };
-
-            document.getElementById('btnNewGame').onclick = () => {
-                renderPlayerNameInputs(selectedPlayersCount);
-                showModal('modalNewGame');
-            };
-
-            document.getElementById('btnRandomize').onclick = () => {
-                game.initGates(true);
-                game.logEvent("🔀 All gates randomized!");
-            };
-
-            document.getElementById('btnEndTurn').onclick = () => game.endTurn();
-
-            document.getElementById('btnHowToPlay').onclick = () => showModal('modalRules');
-            document.getElementById('btnCloseRules').onclick = () => hideModal('modalRules');
-            document.getElementById('btnGotIt').onclick = () => hideModal('modalRules');
-            document.getElementById('btnCancelModal').onclick = () => hideModal('modalNewGame');
-
-            document.getElementById('btnMute').onclick = () => {
-                audio.muted = !audio.muted;
-                document.getElementById('muteIcon').innerText = audio.muted ? "🔇" : "🔊";
-            };
-
-            let selectedPlayersCount = 2;
-
-            function renderPlayerNameInputs(count) {
-                document.getElementById('startMarblesWrap').classList.toggle('hidden', count === 1);
-                const container = document.getElementById('playerNamesContainer');
-                container.innerHTML = '<label class="block text-xs font-bold text-slate-300 uppercase tracking-wider mb-1">Player Names</label>';
-                for (let i = 0; i < count; i++) {
-                    const defaultName = count === 1 ? "Solo Player" : `Player ${i + 1}`;
-                    container.innerHTML += `
-                        <input type="text" id="inputPlayerName_${i}" value="${defaultName}" placeholder="Enter Player ${i + 1} Name" 
-                            class="w-full px-3 py-2 rounded-xl bg-slate-900 border border-slate-700 text-xs font-semibold text-slate-200 focus:outline-none focus:border-sky-400">
-                    `;
-                }
+                const badge = document.getElementById('simStateBadge');
+                const busy = this.isSimulating || this.isCollectingTray;
+                badge.textContent = busy ? 'Simulating…' : (canAct ? 'Your Move' : 'Waiting');
+                badge.className = busy
+                    ? 'px-2 py-0.5 rounded-full text-[10px] font-semibold bg-amber-500/20 text-amber-400 border border-amber-500/30 animate-pulse'
+                    : 'px-2 py-0.5 rounded-full text-[10px] font-semibold bg-emerald-500/20 text-emerald-400 border border-emerald-500/30';
             }
 
-            document.querySelectorAll('.btnPlayerSelect').forEach(btn => {
-                btn.onclick = () => {
-                    document.querySelectorAll('.btnPlayerSelect').forEach(b => {
-                        b.classList.remove('border-sky-400', 'bg-sky-600/20');
-                        b.classList.add('border-slate-700');
-                    });
-                    btn.classList.remove('border-slate-700');
-                    btn.classList.add('border-sky-400', 'bg-sky-600/20');
-                    selectedPlayersCount = parseInt(btn.getAttribute('data-players'));
-                    renderPlayerNameInputs(selectedPlayersCount);
+            showWinModal(title, desc) {
+                document.getElementById('winTitle').textContent = title;
+                document.getElementById('winDesc').textContent = desc;
+                document.getElementById('modalWin').classList.remove('hidden');
+            }
+
+            refreshSetupUI() {
+                document.querySelectorAll('.btnModeSelect').forEach(btn => {
+                    const active = btn.dataset.mode === this.setupState.mode;
+                    btn.classList.toggle('border-sky-400', active);
+                    btn.classList.toggle('bg-sky-500/15', active);
+                    btn.classList.toggle('border-slate-700', !active);
+                });
+
+                const isSolo = (this.setupState.mode === 'solitaire');
+                const isPartnership = (this.setupState.mode === 'partnership');
+                document.getElementById('localSetupRow').classList.toggle('hidden', isSolo);
+
+                document.querySelectorAll('.btnOpponentSelect').forEach(btn => {
+                    const val = btn.dataset.setup;
+                    const disabled = isPartnership && (val === '1v1_cpu' || val === '1v2_cpu');
+                    btn.disabled = disabled;
+                    btn.classList.toggle('opacity-30', disabled);
+                    if (isPartnership && (this.setupState.opponentSetup === '1v1_cpu' || this.setupState.opponentSetup === '1v2_cpu')) {
+                        this.setupState.opponentSetup = '1v3_cpu';
+                    }
+                    const active = val === this.setupState.opponentSetup;
+                    btn.classList.toggle('border-sky-400', active);
+                    btn.classList.toggle('bg-sky-500/15', active);
+                    btn.classList.toggle('border-slate-700', !active);
+                });
+
+                const isPassPlay = (this.setupState.opponentSetup === 'pass_play');
+                document.getElementById('cpuDifficultyBox').classList.toggle('hidden', isPassPlay);
+                document.getElementById('passPlayCountBox').classList.toggle('hidden', !isPassPlay || isPartnership);
+
+                document.querySelectorAll('.btnDiffSelect').forEach(btn => {
+                    const active = btn.dataset.diff === this.setupState.cpuDifficulty;
+                    btn.classList.toggle('border-sky-400', active);
+                    btn.classList.toggle('bg-sky-500/15', active);
+                    btn.classList.toggle('border-slate-700', !active);
+                });
+
+                document.querySelectorAll('.btnPlayerCount').forEach(btn => {
+                    const active = parseInt(btn.dataset.players, 10) === this.setupState.numPlayers;
+                    btn.classList.toggle('border-sky-400', active);
+                    btn.classList.toggle('bg-sky-500/15', active);
+                    btn.classList.toggle('border-slate-700', !active);
+                });
+            }
+
+            bindEvents() {
+                this.canvas.addEventListener('mousemove', (e) => {
+                    if (!this.canLocalUserControlActivePlayer()) { this.hoveredCol = -1; return; }
+                    const rect = this.canvas.getBoundingClientRect();
+                    const col = Math.floor(((e.clientX - rect.left) * (CANVAS_WIDTH / rect.width)) / CHUTE_WIDTH);
+                    this.hoveredCol = (col >= 0 && col < NUM_CHUTES) ? col : -1;
+                });
+                this.canvas.addEventListener('mouseleave', () => { this.hoveredCol = -1; });
+                this.canvas.addEventListener('click', () => {
+                    if (this.hoveredCol >= 0 && this.hoveredCol < NUM_CHUTES) {
+                        this.requestDropMarble(this.hoveredCol);
+                    }
+                });
+
+                window.addEventListener('keydown', (e) => {
+                    if (!document.getElementById('viewGameplay').classList.contains('hidden')) {
+                        if (!document.getElementById('modalRules').classList.contains('hidden')) return;
+                        const num = parseInt(e.key, 10);
+                        if (num >= 1 && num <= 9) this.requestDropMarble(num - 1);
+                    }
+                });
+
+                document.getElementById('btnLobbyMenu').onclick = () => {
+                    this.inviteCode = null;
+                    this.showLanding();
                 };
-            });
 
-            document.getElementById('btnStartGameConfirm').onclick = () => {
-                const names = [];
-                for (let i = 0; i < selectedPlayersCount; i++) {
-                    const val = document.getElementById(`inputPlayerName_${i}`)?.value.trim();
-                    names.push(val || (selectedPlayersCount === 1 ? "Solo Player" : `Player ${i + 1}`));
-                }
-                let startMarbles = parseInt(document.getElementById('inputStartMarbles').value, 10);
-                if (isNaN(startMarbles)) startMarbles = 12;
-                startMarbles = Math.max(1, Math.min(24, startMarbles));
-                hideModal('modalNewGame');
-                game.startMatch(selectedPlayersCount, names, startMarbles);
-            };
+                document.getElementById('btnRandomize').onclick = () => {
+                    if (this.isSimulating || !this.isHost) return;
+                    this.initGates(true);
+                    this.marbles = this.marbles.filter(m => m.state !== 'TRAPPED');
+                    if (this.sessionType === 'ONLINE_HOST') {
+                        this.broadcastToAll({
+                            type: 'ONLINE_SCRAMBLE_EXEC',
+                            gateStates: this.gates.map(g => g.state)
+                        });
+                    }
+                    this.logEvent('🔀 Gates scrambled!');
+                    this.updateUI();
+                };
 
-            document.getElementById('btnPlayAgain').onclick = () => {
-                hideModal('modalWin');
-                const names = game.players.map(p => p.name);
-                game.startMatch(game.numPlayers, names, game.startMarbles);
-            };
+                document.getElementById('btnEndTurn').onclick = () => this.requestEndTurn();
+                document.getElementById('btnHowToPlay').onclick = () => document.getElementById('modalRules').classList.remove('hidden');
+                document.getElementById('btnCloseRules').onclick = () => document.getElementById('modalRules').classList.add('hidden');
+                document.getElementById('btnGotIt').onclick = () => document.getElementById('modalRules').classList.add('hidden');
 
-            function loop() {
-                game.updatePhysics();
-                game.render();
-                requestAnimationFrame(loop);
+                document.getElementById('btnMute').onclick = () => {
+                    audio.muted = !audio.muted;
+                    document.getElementById('muteIcon').textContent = audio.muted ? '🔇' : '🔊';
+                };
+
+                document.getElementById('btnPlayAgain').onclick = () => {
+                    document.getElementById('modalWin').classList.add('hidden');
+                    if (this.sessionType === 'ONLINE_HOST') {
+                        this.startOnlineGame();
+                    } else if (this.sessionType === 'ONLINE_PLAYER') {
+                        this.logEvent('Waiting for the host to start a rematch…');
+                    } else {
+                        this.startConfiguredLocalMatch();
+                    }
+                };
+
+                document.querySelectorAll('.btnModeSelect').forEach(btn => {
+                    btn.onclick = () => { this.setupState.mode = btn.dataset.mode; this.refreshSetupUI(); };
+                });
+                document.querySelectorAll('.btnOpponentSelect').forEach(btn => {
+                    btn.onclick = () => { this.setupState.opponentSetup = btn.dataset.setup; this.refreshSetupUI(); };
+                });
+                document.querySelectorAll('.btnDiffSelect').forEach(btn => {
+                    btn.onclick = () => { this.setupState.cpuDifficulty = btn.dataset.diff; this.refreshSetupUI(); };
+                });
+                document.querySelectorAll('.btnPlayerCount').forEach(btn => {
+                    btn.onclick = () => { this.setupState.numPlayers = parseInt(btn.dataset.players, 10); this.refreshSetupUI(); };
+                });
             }
-            requestAnimationFrame(loop);
-        });
-
-        function showModal(id) {
-            document.getElementById(id).classList.remove('hidden');
         }
 
-        function hideModal(id) {
-            document.getElementById(id).classList.add('hidden');
-        }
-
-        function showWinModal(player, descText) {
-            document.getElementById('winTitle').innerText = `${player.name} Wins!`;
-            document.getElementById('winDesc').innerText = descText || `Successfully emptied their hand of all marbles!`;
-            showModal('modalWin');
-        }
+        const app = new AvalancheApp();
+        window.addEventListener('DOMContentLoaded', () => app.init());
     </script>
 <script src="https://nugget-maths.co.nz/notice.js" defer></script>
 </body>
